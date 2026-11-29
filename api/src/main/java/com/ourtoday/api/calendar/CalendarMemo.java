@@ -1,6 +1,9 @@
 package com.ourtoday.api.calendar;
 
+import com.ourtoday.api.location.EncryptedDoubleConverter;
+import com.ourtoday.api.location.EncryptedStringConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -54,13 +57,20 @@ public class CalendarMemo {
     @Column(length = 7)
     private String color;
 
-    @Column(name = "place_lat")
+    /*
+     * 첨부 장소는 암호문으로 저장 (place_*_enc). 예전 평문 컬럼(place_lat/place_lng/place_name)의 값은
+     * LocationEncryptionMigrator 가 시작 시 옮기고 비운다. 장소명 길이 제한은 요청 DTO 에서 평문 기준으로 검증
+     */
+    @Convert(converter = EncryptedDoubleConverter.class)
+    @Column(name = "place_lat_enc", columnDefinition = "text")
     private Double placeLat;
 
-    @Column(name = "place_lng")
+    @Convert(converter = EncryptedDoubleConverter.class)
+    @Column(name = "place_lng_enc", columnDefinition = "text")
     private Double placeLng;
 
-    @Column(name = "place_name", length = PLACE_NAME_MAX_LENGTH)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "place_name_enc", columnDefinition = "text")
     private String placeName;
 
     @CreationTimestamp
