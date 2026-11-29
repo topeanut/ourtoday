@@ -9,6 +9,8 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   jpa:
+    # 응답 만드는 동안 DB 커넥션을 붙잡지 않음 (저사양 서버 메모리·커넥션 절약). 지연 로딩은 서비스(@Transactional) 안에서만
+    open-in-view: false
     hibernate:
       ddl-auto: update
     properties:
