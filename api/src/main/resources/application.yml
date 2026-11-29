@@ -45,6 +45,9 @@ app:
     secret: ${JWT_SECRET:dev_only_change_me_minimum_32_chars_for_hs256_algorithm_padding}
     access-token-validity-ms: 1800000   # 30분
     refresh-token-validity-ms: 2592000000   # 30일
+  location:
+    # 위치 좌표·경로 저장 암호화 키 (base64 32바이트, 선택). 비우면 JWT_SECRET 에서 파생한 키 사용
+    encryption-key: ${LOCATION_ENCRYPTION_KEY:}
   storage:
     # S3 호환 저장소 (운영: Oracle Object Storage). endpoint 비우면 이미지 기능 비활성
     endpoint: ${STORAGE_ENDPOINT:}

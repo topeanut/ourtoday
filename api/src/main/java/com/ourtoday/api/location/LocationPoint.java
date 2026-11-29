@@ -1,6 +1,7 @@
 package com.ourtoday.api.location;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -18,10 +19,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * 위치 포인트 (공유 ON 구간에 수집된 점만 저장, 90일 후 삭제)
+ * 위치 포인트 (공유 ON 구간에 수집된 점만 저장, 90일 후 삭제).
+ * 위경도는 암호문으로 저장 — 평문 double 이던 이전 테이블(location_points)은
+ * {@link LocationEncryptionMigrator} 가 시작 시 암호화해 옮기고 삭제한다
  */
 @Entity
-@Table(name = "location_points", indexes = @Index(name = "idx_location_points_user_captured", columnList = "user_id, captured_at"))
+@Table(name = "location_points_enc",
+    indexes = @Index(name = "idx_location_points_enc_user_captured", columnList = "user_id, captured_at"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class LocationPoint {
@@ -33,11 +37,13 @@ public class LocationPoint {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
-    @Column(nullable = false)
-    private double lat;
+    @Convert(converter = EncryptedDoubleConverter.class)
+    @Column(nullable = false, columnDefinition = "text")
+    private Double lat;
 
-    @Column(nullable = false)
-    private double lng;
+    @Convert(converter = EncryptedDoubleConverter.class)
+    @Column(nullable = false, columnDefinition = "text")
+    private Double lng;
 
     private Double accuracy;
 
