@@ -24,7 +24,7 @@ function readTime(key: string): number | null {
   const raw = localStorage.getItem(key);
   if (raw === null) return null;
   const n = Number(raw);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** 처음 쓴 시각 기록 (이미 있으면 그대로) */
