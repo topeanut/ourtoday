@@ -144,6 +144,14 @@ npx vercel deploy --cwd /tmp/ourtoday-proxy --prod --yes
 - endpoint·키 중 하나라도 비면 앱은 정상 기동하고 **이미지 API 만 비활성** (2026-10-26 키 없이 endpoint 만 넣어 502 났던 사고 대응)
 - 점검: `bash ~/ourtoday/ops/e2e-image.sh` — 임시 유저·커플로 업로드 URL → PUT → 게시글 첨부 → 다운로드 → 삭제까지 확인 후 임시 데이터 정리
 - 자동 배포는 **이미지만** 바꿈. `docker-compose*.yml`·`ops/` 변경은 서버로 직접 복사(`rsync`) 후 `docker compose up -d`
+- 자동 배포(`ops/deploy-pull.sh`)는 교체 후 `/api/v1/health` 를 최대 8분(`HEALTH_TIMEOUT`) 기다리고, 통과 못 하면 **이전 이미지로 되돌림**. 실패한 이미지 ID 는 서버 `~/ourtoday/.deploy-bad-image` 에 남고 같은 이미지는 다시 올리지 않음(고친 이미지를 push 하면 다시 시도). 이전 이미지는 통과 후에만 정리. 로그: `journalctl -u ourtoday-deploy-pull`
+
+## 위치 데이터 암호화 키
+
+- 위치 좌표·일자 경로·기록 장소는 DB 에 AES-256-GCM 암호문으로 저장(`LocationCrypto`)
+- `.env` 의 `LOCATION_ENCRYPTION_KEY`(base64 32바이트, 선택)가 있으면 그 키로 잠그고, 없으면 `JWT_SECRET` 에서 파생한 키 사용 (현재 운영은 파생 키)
+- **`JWT_SECRET` 을 바꾸면 파생 키로 잠근 데이터를 풀 수 없음** → 바꾸기 전에 `LOCATION_ENCRYPTION_KEY` 를 먼저 넣고 재암호화 작업을 거칠 것
+- 시작 시 `LocationEncryptionMigrator` 가 평문 데이터를 암호화로 옮김(멱등, 실패해도 서버 기동은 계속). 이 배포 이후 예전 API 버전으로 되돌리면 장소가 안 보임(데이터는 암호문 컬럼에 그대로 있음)
 
 ## DB 백업 / 복원
 
