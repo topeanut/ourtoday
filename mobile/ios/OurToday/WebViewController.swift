@@ -1,4 +1,5 @@
 import AuthenticationServices
+import StoreKit
 import UIKit
 import WebKit
 
@@ -136,6 +137,10 @@ final class WebViewController: UIViewController {
             sendLocationStatus()
         case "locationStatus":
             sendLocationStatus()
+        case "requestReview":
+            if let scene = view.window?.windowScene {
+                SKStoreReviewController.requestReview(in: scene)
+            }
         default:
             break
         }
