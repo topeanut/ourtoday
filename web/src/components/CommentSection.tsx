@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { api, errorMessage, fetcher, revalidateAll } from "@/lib/api";
 import { relativeTime } from "@/lib/date";
+import { canRequestReview, REVIEW_DELAY_MS, requestReview } from "@/lib/review";
 import { useKeyboardViewport } from "@/lib/useKeyboardViewport";
 import type { Comment } from "@/lib/types";
 import { EditIcon, MoreIcon, TrashIcon } from "./Icons";
@@ -17,7 +18,7 @@ const MAX = 200;
 const PENDING_PREFIX = "pending:";
 const COUNT_FROM = 180;
 
-export function CommentSection({ postId }: { postId: string }) {
+export function CommentSection({ postId, postAuthorId }: { postId: string; postAuthorId: string }) {
   const { me } = useSession();
   const toast = useToast();
   const { data, error, mutate } = useSWR<Comment[]>(`/posts/${postId}/comments`, fetcher);
@@ -25,6 +26,19 @@ export function CommentSection({ postId }: { postId: string }) {
   const [editing, setEditing] = useState<Comment | null>(null);
   const [deleting, setDeleting] = useState<Comment | null>(null);
   const [busy, setBusy] = useState(false);
+  const reviewDone = useRef(false);
+
+  // 내 글에 상대 댓글이 보이면(= 기분 좋은 순간) 스토어 리뷰 요청. 마운트당 1회
+  useEffect(() => {
+    if (reviewDone.current || postAuthorId !== me.id) return;
+    const seen = data?.some((c) => c.author.id !== me.id && !c.id.startsWith(PENDING_PREFIX));
+    if (!seen || !canRequestReview()) return;
+    const t = setTimeout(() => {
+      reviewDone.current = true;
+      requestReview();
+    }, REVIEW_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [data, postAuthorId, me.id]);
 
   // 목록·상세 게시글(댓글 수)·피드 미리보기를 한꺼번에 다시 불러옴
   const refresh = async () => {

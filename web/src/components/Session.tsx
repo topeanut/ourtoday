@@ -6,6 +6,7 @@ import useSWR from "swr";
 import { fetcher } from "@/lib/api";
 import { syncPushToken } from "@/lib/push";
 import { getToken, rememberReturnTo } from "@/lib/auth";
+import { markFirstSeen } from "@/lib/review";
 import type { Couple, CoupleMember, OnboardingStatus, User } from "@/lib/types";
 import { PageSpinner } from "./ui";
 
@@ -52,6 +53,10 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (connected && getToken()) void syncPushToken();
   }, [connected]);
+
+  useEffect(() => {
+    if (connected && me.data) markFirstSeen();
+  }, [connected, me.data]);
 
   if (!connected || !me.data || !couple.data) return <PageSpinner />;
 
