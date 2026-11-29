@@ -47,7 +47,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         ) : (
           <div className="animate-fade">
             <PostCard post={data} onChange={(p) => mutate(p, { revalidate: false })} onDeleted={() => router.replace("/")} linkToDetail={false} />
-            <CommentSection postId={id} />
+            <CommentSection postId={id} postAuthorId={data.author.id} />
           </div>
         )}
       </div>
