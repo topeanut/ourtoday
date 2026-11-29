@@ -7,6 +7,7 @@ import { clearToken, logout } from "@/lib/auth";
 import { formatDay, todayKst } from "@/lib/date";
 import { uploadProfileImage } from "@/lib/image";
 import { getSharing, setSharing, type Sharing } from "@/lib/location";
+import { LOCATION_SHARING_ENABLED } from "@/lib/features";
 import { isApp, openExternal } from "@/lib/native";
 import { getPushState, openNotificationSettings, requestPushPermission, type PushState } from "@/lib/push";
 import type { CoupleStats, MemberStats, Settings, User } from "@/lib/types";
@@ -23,7 +24,7 @@ export default function MyPage() {
   const toast = useToast();
   const stats = useSWR<CoupleStats>("/couples/me/stats", fetcher);
   const settings = useSWR<Settings>("/users/me/settings", fetcher);
-  const sharing = useSWR<Sharing>("/location/sharing", () => getSharing());
+  const sharing = useSWR<Sharing>(LOCATION_SHARING_ENABLED ? "/location/sharing" : null, () => getSharing());
 
   const [editName, setEditName] = useState(false);
   const [editPhoto, setEditPhoto] = useState(false);
@@ -204,18 +205,20 @@ export default function MyPage() {
           )}
         </Card>
 
-        <Card>
-          <h2 className="mb-1 font-bold">위치</h2>
-          <label className="flex items-center justify-between gap-3 py-3">
-            <span className="min-w-0">
-              <span className="block">위치 공유</span>
-              <span className="block text-xs text-sub">
-                상대도 켜야 서로 위치를 볼 수 있어요{sharing.data?.partner ? " · 상대는 켜 둔 상태예요" : ""}
+        {LOCATION_SHARING_ENABLED && (
+          <Card>
+            <h2 className="mb-1 font-bold">위치</h2>
+            <label className="flex items-center justify-between gap-3 py-3">
+              <span className="min-w-0">
+                <span className="block">위치 공유</span>
+                <span className="block text-xs text-sub">
+                  상대도 켜야 서로 위치를 볼 수 있어요{sharing.data?.partner ? " · 상대는 켜 둔 상태예요" : ""}
+                </span>
               </span>
-            </span>
-            <Toggle label="위치 공유" checked={sharing.data?.mine ?? false} onChange={toggleSharing} />
-          </label>
-        </Card>
+              <Toggle label="위치 공유" checked={sharing.data?.mine ?? false} onChange={toggleSharing} />
+            </label>
+          </Card>
+        )}
 
         <Card className="p-2">
           <MenuRow onClick={exportData} label="내 데이터 내보내기" desc="기록·사진·메모를 zip 파일로" right={busy && !confirm ? <Spinner /> : undefined} />

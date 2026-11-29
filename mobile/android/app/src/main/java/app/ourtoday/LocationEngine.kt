@@ -28,6 +28,12 @@ import java.util.concurrent.Executors
  */
 object LocationEngine {
 
+    /**
+     * 실시간 위치 공유 스위치. 신고·심사 전이라 꺼 둠 — 꺼져 있으면 공유 켜기·복구·수집·정밀 서비스가 모두 동작하지 않는다.
+     * 다시 켤 때는 AndroidManifest 의 백그라운드 위치·포그라운드 서비스 권한과 서비스/리시버 선언도 되살릴 것
+     */
+    const val ENABLED = false
+
     private const val PREFS = "location_engine"
     private const val KEY_SHARING = "is_sharing"
     private const val MAX_BUFFER = 300
@@ -51,7 +57,8 @@ object LocationEngine {
 
     var isSharing: Boolean
         get() = prefs()?.getBoolean(KEY_SHARING, false) ?: false
-        set(value) {
+        set(requested) {
+            val value = requested && ENABLED
             prefs()?.edit { putBoolean(KEY_SHARING, value) }
             if (value) {
                 startLoose()
@@ -69,12 +76,17 @@ object LocationEngine {
     /** 재부팅·앱 실행 시 복구: 공유 중 + 토큰 + 권한이 모두 있을 때만 loose 시작 */
     fun requestArm(context: Context) {
         init(context)
+        if (!ENABLED) {
+            if (isSharing) isSharing = false // 이전 빌드에서 켜 둔 상태가 남아 있으면 정리
+            return
+        }
         if (isSharing && TokenStore.access != null && hasLocationPermission(context)) startLoose()
     }
 
     @Synchronized
     @SuppressLint("MissingPermission")
     private fun startLoose() {
+        if (!ENABLED) return
         val ctx = appContext ?: return
         if (looseCallback != null) return
         if (!isSharing || TokenStore.access == null || !hasLocationPermission(ctx)) return

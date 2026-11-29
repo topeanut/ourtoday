@@ -1,5 +1,7 @@
 package com.ourtoday.api.location;
 
+import com.ourtoday.api.common.error.BusinessException;
+import com.ourtoday.api.common.error.ErrorCode;
 import com.ourtoday.api.common.guard.RequireCouple;
 import com.ourtoday.api.location.dto.PartnerLocationResponse;
 import com.ourtoday.api.location.dto.PointsUploadRequest;
@@ -14,6 +16,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -34,6 +37,15 @@ import java.util.UUID;
 public class LocationController {
 
     private final LocationService locationService;
+    private final LocationFeature feature;
+
+    /** 이 컨트롤러의 모든 요청 전에 실행 — 기능이 꺼져 있으면 엔드포인트가 없는 것처럼 404 */
+    @ModelAttribute
+    void requireEnabled() {
+        if (!feature.isEnabled()) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+    }
 
     @Operation(summary = "내 위치 공유 ON/OFF")
     @PutMapping("/sharing")

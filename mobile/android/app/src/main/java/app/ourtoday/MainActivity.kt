@@ -283,7 +283,8 @@ class MainActivity : AppCompatActivity(), NativeBridge.Handler {
             TokenStore.clear()
             LocationEngine.isSharing = false
             LocationForegroundService.stop(this)
-        } else if (access != null && refresh != null) {
+        } else if (LocationEngine.ENABLED && access != null && refresh != null) {
+            // 위치 공유가 꺼져 있으면 네이티브에 토큰을 보관하지 않음
             LocationEngine.init(applicationContext)
             TokenStore.save(access, refresh)
             // 공유 중인데 토큰이 늦게 도착한 경우 느슨 수집 시작
@@ -293,7 +294,7 @@ class MainActivity : AppCompatActivity(), NativeBridge.Handler {
 
     override fun onLocationShare(enabled: Boolean) {
         LocationEngine.init(applicationContext)
-        if (!enabled) {
+        if (!enabled || !LocationEngine.ENABLED) {
             LocationEngine.isSharing = false
             LocationForegroundService.stop(this)
             sendLocationState()

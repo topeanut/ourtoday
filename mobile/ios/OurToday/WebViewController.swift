@@ -123,11 +123,13 @@ final class WebViewController: UIViewController {
             if dict["clear"] as? Bool == true {
                 TokenStore.shared.clear()
                 LocationEngine.shared.isSharing = false
-            } else if let access = dict["access"] as? String, let refresh = dict["refresh"] as? String {
+            } else if LocationEngine.isEnabled,
+                      let access = dict["access"] as? String, let refresh = dict["refresh"] as? String {
+                // 위치 공유가 꺼져 있으면 네이티브에 토큰을 보관하지 않음
                 TokenStore.shared.save(access: access, refresh: refresh)
             }
         case "locationShare":
-            guard let enabled = dict["enabled"] as? Bool else { return }
+            guard LocationEngine.isEnabled, let enabled = dict["enabled"] as? Bool else { return }
             if enabled {
                 LocationEngine.shared.requestAuthorization()
                 LocationEngine.shared.isSharing = true

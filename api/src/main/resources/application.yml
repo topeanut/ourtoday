@@ -48,6 +48,8 @@ app:
     access-token-validity-ms: 1800000   # 30분
     refresh-token-validity-ms: 2592000000   # 30일
   location:
+    # 실시간 위치 공유 스위치. 신고·스토어 심사 전까지 꺼 둠 (켜려면 LOCATION_SHARING_ENABLED=true 또는 기본값 변경)
+    sharing-enabled: ${LOCATION_SHARING_ENABLED:false}
     # 위치 좌표·경로 저장 암호화 키 (base64 32바이트, 선택). 비우면 JWT_SECRET 에서 파생한 키 사용
     encryption-key: ${LOCATION_ENCRYPTION_KEY:}
   storage:
