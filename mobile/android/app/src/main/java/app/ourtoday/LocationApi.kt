@@ -51,11 +51,13 @@ object LocationApi {
 
     @Synchronized
     fun refresh(): Boolean {
+        // 시작 시점의 세대를 기억 — 응답 전에 로그아웃·새 로그인이 있으면 결과를 반영하지 않는다
+        val generation = TokenStore.generation
         val refreshToken = TokenStore.refresh ?: return false
         val (code, text) = request("/auth/refresh", JSONObject().put("refreshToken", refreshToken).toString(), null)
         // 서버가 리프레시 토큰을 거부(400/401/403) → 죽은 토큰이므로 지워서 이후 업로드가 no-op 이 되게 함 (네트워크 오류는 유지)
         if (code == 400 || code == 401 || code == 403) {
-            TokenStore.clear()
+            TokenStore.clearIfCurrent(generation)
             return false
         }
         if (code !in 200..299 || text == null) return false
@@ -64,8 +66,7 @@ object LocationApi {
             val a = json.getString("accessToken")
             val r = json.getString("refreshToken")
             if (a.isEmpty() || r.isEmpty()) return false
-            TokenStore.save(a, r)
-            true
+            TokenStore.saveIfCurrent(generation, a, r)
         } catch (_: Exception) {
             false
         }

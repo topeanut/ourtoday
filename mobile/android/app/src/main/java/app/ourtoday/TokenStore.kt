@@ -44,20 +44,58 @@ object TokenStore {
         )
     }
 
+    /**
+     * 토큰 세대. 웹에서 새 토큰이 오거나 로그아웃하면 올라간다.
+     * 진행 중이던 갱신이 늦게 끝나도 세대가 바뀌었으면 저장·삭제하지 않아,
+     * 로그아웃한 토큰이 되살아나거나 새로 로그인한 계정 토큰이 지워지지 않게 한다
+     */
+    @Volatile private var generationValue = 0
+    val generation: Int get() = generationValue
+
     val access: String? get() = read(KEY_ACCESS)
     val refresh: String? get() = read(KEY_REFRESH)
 
     private fun read(key: String): String? =
         try { prefs?.getString(key, null)?.takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
 
+    /** 웹에서 받은 토큰으로 덮어쓴다 (세대 증가) */
+    @Synchronized
     fun save(access: String, refresh: String) {
+        generationValue++
+        write(access, refresh)
+    }
+
+    /** 갱신 결과 저장. 갱신을 시작한 뒤 세대가 바뀌었으면 버리고 false */
+    @Synchronized
+    fun saveIfCurrent(expected: Int, access: String, refresh: String): Boolean {
+        if (generationValue != expected) return false
+        write(access, refresh)
+        return true
+    }
+
+    /** 로그아웃 시 호출 (세대 증가) */
+    @Synchronized
+    fun clear() {
+        generationValue++
+        wipe()
+    }
+
+    /** 갱신 거부로 인한 삭제. 그 사이 새 토큰이 왔으면(세대 변경) 지우지 않음 */
+    @Synchronized
+    fun clearIfCurrent(expected: Int) {
+        if (generationValue != expected) return
+        generationValue++
+        wipe()
+    }
+
+    private fun write(access: String, refresh: String) {
         try {
             prefs?.edit { putString(KEY_ACCESS, access); putString(KEY_REFRESH, refresh) }
         } catch (_: Exception) {
         }
     }
 
-    fun clear() {
+    private fun wipe() {
         try { prefs?.edit { clear() } } catch (_: Exception) { }
     }
 }
