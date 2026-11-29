@@ -34,7 +34,7 @@ mobile/
 ## 웹 ↔ 앱 약속
 
 ### 앱 감지
-User-Agent 끝에 `OurTodayApp/1.0 (android)` / `OurTodayApp/1.0 (ios)` 가 붙습니다. 웹은 `/OurTodayApp/` 로 판단.
+User-Agent 끝에 `OurTodayApp/1.1 (android)` / `OurTodayApp/1.1 (ios)` 가 붙습니다. 웹은 `/OurTodayApp/` 로 판단.
 
 ### 브리지 (웹 → 앱)
 메시지는 `{ type, ... }` 형태의 객체입니다.
@@ -51,6 +51,7 @@ window.webkit.messageHandlers.ourtoday.postMessage(msg)
 | `share` | `url` (필수), `title?`, `text?` | 시스템 공유 시트 |
 | `openExternal` | `url` | 시스템 브라우저로 열기 (예: 데이터 내보내기 zip) |
 | `haptic` | — | 가벼운 진동 (지원 안 하면 무시) |
+| `requestReview` | — | OS 공식 리뷰 팝업 (표시 여부는 OS 가 결정) |
 
 ### 이동 정책 (메인 프레임만)
 - **앱 안에서 열림**: 시작 URL 호스트 + 카카오 로그인 화면만 (`kauth.kakao.com`, `accounts.kakao.com`, `logins.kakao.com`, `accounts.daum.net`, `logins.daum.net`). 카카오 로그인이 다른 호스트로 넘어가 외부 브라우저가 열리면 이 목록에 추가
