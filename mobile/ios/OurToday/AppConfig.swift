@@ -9,7 +9,7 @@ enum AppConfig {
     }()
 
     /// 기본 UA 끝에 붙는 값. 웹은 /OurTodayApp/ 로 앱 여부 판단
-    static let userAgentSuffix = "Mobile/15E148 OurTodayApp/1.0 (ios)"
+    static let userAgentSuffix = "Mobile/15E148 OurTodayApp/1.1 (ios)"
 
     /// WebView 안에서 열 카카오 로그인 화면 (카페·블로그 등 사용자 콘텐츠 도메인은 제외)
     static let loginHosts: Set<String> = [
