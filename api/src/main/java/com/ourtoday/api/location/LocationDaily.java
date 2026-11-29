@@ -1,6 +1,7 @@
 package com.ourtoday.api.location;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -51,6 +52,8 @@ public class LocationDaily {
     @Column(name = "last_at", nullable = false)
     private Instant lastAt;
 
+    /** 하루 경로. 암호문으로 저장 (이전 평문 행은 LocationEncryptionMigrator 가 시작 시 암호화) */
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(nullable = false, columnDefinition = "text")
     private String polyline;
 
