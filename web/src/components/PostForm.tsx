@@ -47,15 +47,23 @@ export function PostForm({
   slotsRef.current = slots;
   useEffect(() => () => slotsRef.current.forEach((s) => s.file && URL.revokeObjectURL(s.preview)), []);
 
+  // 사진을 고르자마자 미리 올려 둠 → 글 쓰는 동안 업로드가 끝나 '기록하기'에서 기다릴 게 거의 없음.
+  // 슬롯 key → 업로드 promise (imageKey). 실패는 제출할 때 한 번 더 시도
+  const uploads = useRef(new Map<string, Promise<string>>());
+  const startUpload = (key: string, file: File) => {
+    const p = uploadImage(file);
+    p.catch(() => {}); // 제출 전 실패로 unhandled rejection 이 나지 않게 (제출 때 다시 처리)
+    uploads.current.set(key, p);
+  };
+
   const addFiles = (files: FileList | null) => {
     if (!files) return;
     const room = MAX_IMAGES - slots.length;
     const picked = Array.from(files).filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
     if (picked.length > room) toast(`사진은 ${MAX_IMAGES}장까지 올릴 수 있어요`);
-    setSlots((cur) => [
-      ...cur,
-      ...picked.slice(0, room).map((file) => ({ key: `${Date.now()}-${Math.random()}`, preview: URL.createObjectURL(file), file })),
-    ]);
+    const added = picked.slice(0, room).map((file) => ({ key: `${Date.now()}-${Math.random()}`, preview: URL.createObjectURL(file), file }));
+    added.forEach((s) => startUpload(s.key, s.file));
+    setSlots((cur) => [...cur, ...added]);
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -63,6 +71,7 @@ export function PostForm({
     setSlots((cur) => {
       const target = cur.find((s) => s.key === key);
       if (target?.file) URL.revokeObjectURL(target.preview);
+      uploads.current.delete(key);
       return cur.filter((s) => s.key !== key);
     });
 
@@ -71,18 +80,20 @@ export function PostForm({
     if (!content.trim()) return;
     setSaving(true);
     try {
-      const keys: string[] = [];
-      for (let i = 0; i < slots.length; i++) {
-        const s = slots[i];
-        if (s.imageKey) {
-          keys.push(s.imageKey);
-        } else if (s.file) {
-          setProgress(`사진 올리는 중 ${i + 1}/${slots.length}`);
-          const imageKey = await uploadImage(s.file);
+      // 이미 올라가는 중인 업로드를 순서대로 기다림 (병렬로 진행 중). 실패한 것만 다시 올림
+      const pending = slots.filter((s) => !s.imageKey && s.file);
+      let done = 0;
+      if (pending.length) setProgress(`사진 올리는 중 0/${pending.length}`);
+      const keys = await Promise.all(
+        slots.map(async (s) => {
+          if (s.imageKey) return s.imageKey;
+          const file = s.file!;
+          const imageKey = await (uploads.current.get(s.key) ?? Promise.reject()).catch(() => uploadImage(file));
           s.imageKey = imageKey;
-          keys.push(imageKey);
-        }
-      }
+          setProgress(`사진 올리는 중 ${++done}/${pending.length}`);
+          return imageKey;
+        }),
+      );
       setProgress("");
       await onSubmit({ content: content.trim(), postedDate, imageKeys: keys, location });
     } catch (err) {

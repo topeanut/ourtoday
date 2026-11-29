@@ -19,7 +19,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const router = useRouter();
   const toast = useToast();
   const { me } = useSession();
-  const { data } = useSWR<Post>(`/posts/${id}`, fetcher);
+  const { data, mutate } = useSWR<Post>(`/posts/${id}`, fetcher);
 
   return (
     // 모바일은 키보드가 열리면 화면을 보이는 영역에 맞춰서 '기록하기' 버튼이 가려지지 않게 함
@@ -42,9 +42,11 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
             initial={data}
             submitLabel="저장"
             onSubmit={async (value) => {
-              await api<Post>(`/posts/${id}`, { method: "PATCH", body: value });
+              const updated = await api<Post>(`/posts/${id}`, { method: "PATCH", body: value });
+              // 상세 화면은 응답으로 바로 채움 (이전 내용이 잠깐 보이지 않게), 나머지 화면은 뒤에서 갱신
+              await mutate(updated, { revalidate: false });
               toast("수정했어요");
-              await revalidateAll();
+              void revalidateAll();
               router.replace(`/posts/${id}`);
             }}
           />

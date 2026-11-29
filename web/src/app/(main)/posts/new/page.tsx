@@ -57,7 +57,7 @@ function NewPost() {
                 .catch(() => false);
             }
             toast(completed ? "기록했어요" : "기록은 남겼지만 버킷리스트 완료 처리에 실패했어요");
-            await revalidateAll();
+            void revalidateAll();
             router.replace(bucketId ? "/bucket" : "/");
           }}
         />

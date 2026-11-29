@@ -112,7 +112,13 @@ export function errorMessage(e: unknown): string {
   return "네트워크 상태를 확인해 주세요.";
 }
 
-/** 쓰기 후 화면 캐시 전체 다시 불러오기 (피드·작년 오늘·캘린더·통계가 서로 얽혀 있어서 통째로) */
+/** 글·댓글을 써도 바뀌지 않는 로그인 정보 (SessionGate). 바뀔 땐 useSession().refresh 사용 */
+const SESSION_KEYS = new Set(["/users/me", "/users/me/onboarding-status", "/couples/me"]);
+
+/**
+ * 쓰기 후 화면 캐시 다시 불러오기 (피드·작년 오늘·캘린더·통계가 서로 얽혀 있어서 통째로).
+ * 로그인 정보는 빼서 저사양 서버에 쓸데없는 요청을 줄임. 기다리지 말고 화면부터 넘기기 (각 화면이 열릴 때 최신으로 받음)
+ */
 export function revalidateAll() {
-  return globalMutate(() => true);
+  return globalMutate((key) => !(typeof key === "string" && SESSION_KEYS.has(key)));
 }
