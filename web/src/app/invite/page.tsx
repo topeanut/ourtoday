@@ -72,7 +72,11 @@ export default function InvitePage() {
       )}
 
       <ol className="mt-6 space-y-1 px-1 text-sm text-sub">
-        <li>1. {platform === "app" ? "아래 버튼을 눌러요" : "앱을 받거나 웹에서 시작해요"}</li>
+        <li>1. {platform === "app"
+            ? "아래 버튼을 눌러요"
+            : platform === "other"
+              ? "웹에서 시작하거나 휴대폰에 앱을 받아요"
+              : "앱을 받아요"}</li>
         <li>2. 로그인하고 &lsquo;초대코드 입력하기&rsquo;에 위 코드를 넣어요</li>
         <li>3. &lsquo;연결하기&rsquo;를 누르면 둘이 이어져요</li>
       </ol>
@@ -92,11 +96,6 @@ export default function InvitePage() {
           <a href={PLAY_STORE_URL} className={`${STORE_LINK} bg-black text-white`}>
             Google Play에서 받기
           </a>
-        )}
-        {(platform === "ios" || platform === "android") && (
-          <Button full variant="soft" onClick={startOnWeb}>
-            설치 없이 웹에서 시작하기
-          </Button>
         )}
         {platform === "other" && (
           <>
