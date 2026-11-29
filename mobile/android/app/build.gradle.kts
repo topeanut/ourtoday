@@ -20,8 +20,8 @@ android {
         applicationId = "app.ourtoday"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         // 시작 URL. 로컬 테스트 시 -PstartUrl=http://10.0.2.2:3000/ 로 덮어쓰기 가능 (debug 만)
         buildConfigField("String", "START_URL", "\"https://ourtoday.vercel.app/\"")
     }
@@ -73,5 +73,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("com.google.android.play:review-ktx:2.0.2")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 }
