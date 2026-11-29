@@ -14,7 +14,8 @@ type NativeMessage =
   | { type: "authToken"; access: string; refresh: string }
   | { type: "authToken"; clear: true }
   | { type: "locationShare"; enabled: boolean }
-  | { type: "locationStatus" };
+  | { type: "locationStatus" }
+  | { type: "requestReview" };
 
 declare global {
   interface Window {
