@@ -77,6 +77,8 @@ final class LocationAPI {
 
     /// POST auth/refresh { "refreshToken": ... } → { accessToken, refreshToken } (웹 api.ts 와 동일)
     func refresh(completion: @escaping (Bool) -> Void) {
+        // 시작 시점의 세대를 기억 — 응답 전에 로그아웃·새 로그인이 있으면 결과를 버린다
+        let generation = TokenStore.shared.generation
         guard let refreshToken = TokenStore.shared.refresh else {
             DispatchQueue.main.async { completion(false) }
             return
@@ -93,8 +95,7 @@ final class LocationAPI {
                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let newAccess = json["accessToken"] as? String {
                 let newRefresh = (json["refreshToken"] as? String) ?? refreshToken
-                TokenStore.shared.save(access: newAccess, refresh: newRefresh)
-                ok = true
+                ok = TokenStore.shared.saveIfCurrent(generation: generation, access: newAccess, refresh: newRefresh)
             }
             DispatchQueue.main.async { completion(ok) }
         }.resume()
