@@ -12,7 +12,7 @@ const BROWSER_SAFE = ["image/jpeg", "image/png", "image/webp"];
  * 큰 사진은 긴 변 1920px JPEG 로 줄여서 올림 (용량·속도).
  * HEIC 처럼 이 브라우저가 못 읽는 형식은 다른 기기에서도 깨져 보이므로 거부
  */
-export async function compressImage(file: File, maxEdge = MAX_EDGE, quality = 0.85): Promise<Blob> {
+export async function compressImage(file: Blob, maxEdge = MAX_EDGE, quality = 0.85): Promise<Blob> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -40,8 +40,11 @@ export async function compressImage(file: File, maxEdge = MAX_EDGE, quality = 0.
   throw new Error("이 사진 형식은 올릴 수 없어요. JPG나 PNG로 바꿔서 올려 주세요.");
 }
 
-/** 썸네일은 JPEG 만 (서버가 image/jpeg 로 서명). 못 만들면 null → 화면은 원본 사용 */
-async function makeThumbnail(file: File): Promise<Blob | null> {
+/**
+ * 썸네일은 JPEG 만 (서버가 image/jpeg 로 서명). 못 만들면 null → 화면은 원본 사용.
+ * 원본 파일(폰 사진 4~12MP)이 아니라 이미 줄인 사진(긴 변 1920px)에서 만듦 → 큰 사진 디코딩이 한 번으로 줄어 폰에서 빠름
+ */
+async function makeThumbnail(file: Blob): Promise<Blob | null> {
   try {
     const thumb = await compressImage(file, THUMB_EDGE, 0.8);
     return thumb.type === "image/jpeg" ? thumb : null;
@@ -62,7 +65,7 @@ export async function uploadImage(
   const contentType = blob.type || file.type;
   if (!BROWSER_SAFE.includes(contentType)) throw new Error("이 사진 형식은 올릴 수 없어요. JPG나 PNG로 바꿔서 올려 주세요.");
   if (blob.size > MAX_BYTES) throw new Error("사진은 10MB 이하만 올릴 수 있어요.");
-  const thumb = thumbnail ? await makeThumbnail(file) : null;
+  const thumb = thumbnail ? await makeThumbnail(blob) : null;
   const presigned = await api<PresignedUrl>(path, {
     method: "POST",
     body: { contentType, contentLength: blob.size, ...(thumb && { thumbnailContentLength: thumb.size }) },
