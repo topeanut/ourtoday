@@ -34,6 +34,7 @@ export function CommentSection({ postId, postAuthorId }: { postId: string; postA
     const seen = data?.some((c) => c.author.id !== me.id && !c.id.startsWith(PENDING_PREFIX));
     if (!seen || !canRequestReview()) return;
     const t = setTimeout(() => {
+      if (reviewDone.current) return;
       reviewDone.current = true;
       requestReview();
     }, REVIEW_DELAY_MS);
@@ -138,7 +139,12 @@ export function CommentSection({ postId, postAuthorId }: { postId: string; postA
 
       {/* 모바일은 화면 하단 고정 입력창이 마지막 댓글을 가리지 않게 여백 */}
       <div className="h-28 md:h-4" aria-hidden />
-      <Composer onSubmit={create} />
+      <Composer
+        onSubmit={create}
+        onEngage={() => {
+          reviewDone.current = true;
+        }}
+      />
 
       <Sheet open={!!menuFor} onClose={() => setMenuFor(null)}>
         <div className="flex flex-col">
@@ -192,7 +198,13 @@ function Counter({ length }: { length: number }) {
 }
 
 /** 하단 고정 입력창. 모바일은 키보드 위에 붙고, PC 는 본문 아래에 달라붙음 */
-function Composer({ onSubmit }: { onSubmit: (content: string) => Promise<void> }) {
+function Composer({
+  onSubmit,
+  onEngage,
+}: {
+  onSubmit: (content: string) => Promise<void>;
+  onEngage: () => void;
+}) {
   const toast = useToast();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [mobile, setMobile] = useState(false);
@@ -233,6 +245,7 @@ function Composer({ onSubmit }: { onSubmit: (content: string) => Promise<void> }
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onFocus={onEngage}
             rows={1}
             placeholder="댓글을 남겨 보세요"
             aria-label="댓글 입력"
