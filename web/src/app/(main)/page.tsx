@@ -7,6 +7,7 @@ import useSWRInfinite from "swr/infinite";
 import { fetcher } from "@/lib/api";
 import { formatDay } from "@/lib/date";
 import type { Sharing } from "@/lib/location";
+import { LOCATION_SHARING_ENABLED } from "@/lib/features";
 import type { Memories, Page, Post } from "@/lib/types";
 import { PageHeader } from "@/components/AppShell";
 import { MapPin, PlusIcon, SparkIcon } from "@/components/Icons";
@@ -31,7 +32,7 @@ export default function HomePage() {
     { revalidateFirstPage: true },
   );
   const memories = useSWR<Memories>("/posts/memories/today", fetcher);
-  const sharing = useSWR<Sharing>("/location/sharing", fetcher);
+  const sharing = useSWR<Sharing>(LOCATION_SHARING_ENABLED ? "/location/sharing" : null, fetcher);
   const fabHidden = useHideOnScrollDown();
 
   // 작성·수정·삭제 후 돌아왔을 때 항상 최신으로. SWR 기본 재검증은 requestAnimationFrame 이라
@@ -83,7 +84,7 @@ export default function HomePage() {
         }
       />
       <div className="mx-auto max-w-2xl px-4 pb-8 md:px-8">
-        {sharing.data?.partner === true && (
+        {LOCATION_SHARING_ENABLED && sharing.data?.partner === true && (
           <Link
             href="/location"
             className={`mb-3 mt-1 flex items-center gap-3 rounded-3xl bg-brand-soft px-5 py-4 text-brand-strong ${PRESS.scale}`}

@@ -1,5 +1,6 @@
 import { unregisterPush } from "./push";
 import { isApp, postNative } from "./native";
+import { LOCATION_SHARING_ENABLED } from "./features";
 
 const TOKEN_KEY = "ourtoday.token";
 const REFRESH_KEY = "ourtoday.refresh";
@@ -21,8 +22,9 @@ export function setTokens(access: string, refresh?: string | null) {
     localStorage.setItem(TOKEN_KEY, access);
     if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
   }, undefined);
-  // 앱이면 네이티브(위치 공유용)에도 토큰 전달. 브리지 없는 구버전 앱은 조용히 무시
-  if (isApp()) {
+  // 앱이면 네이티브(위치 공유용)에도 토큰 전달. 브리지 없는 구버전 앱은 조용히 무시.
+  // 위치 공유가 꺼져 있으면 네이티브에 토큰을 둘 이유가 없으니 보내지 않음 (로그아웃 시 삭제는 항상)
+  if (isApp() && LOCATION_SHARING_ENABLED) {
     const r = refresh || getRefreshToken();
     if (r) {
       try {

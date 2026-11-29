@@ -38,6 +38,9 @@ spring:
             user-name-attribute: id
 
 app:
+  location:
+    # 기존 위치 테스트는 기능이 켜진 상태로 검증 (꺼짐은 LocationFeatureDisabledTest)
+    sharing-enabled: true
   jwt:
     secret: test_secret_minimum_32_chars_for_hs256_algorithm_padding_xxxxxxxx
     access-token-validity-ms: 1800000

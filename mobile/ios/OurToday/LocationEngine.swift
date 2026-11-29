@@ -7,6 +7,11 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
     static let shared = LocationEngine()
 
+    /// 실시간 위치 공유 스위치. 신고·심사 전이라 꺼 둠 — 꺼져 있으면 권한 요청·수집·업로드를 전혀 하지 않는다.
+    /// 다시 켤 때는 Info.plist 의 NSLocationAlwaysAndWhenInUseUsageDescription·UIBackgroundModes(location,
+    /// remote-notification) 도 되살려야 함 (없이 켜면 백그라운드 갱신 설정에서 크래시)
+    static let isEnabled = false
+
     /// 심사 반려 시 true 로 바꾸면 정밀 수집 중 파란 바가 표시됨
     static var showBlueBar = false
 
@@ -52,6 +57,10 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
         super.init()
         manager.delegate = self
         manager.pausesLocationUpdatesAutomatically = false
+        guard Self.isEnabled else {
+            UserDefaults.standard.removeObject(forKey: Self.sharingKey)
+            return
+        }
         // 재실행 시 저장된 공유 상태 복원 (권한·토큰이 있을 때만)
         if UserDefaults.standard.bool(forKey: Self.sharingKey), TokenStore.shared.access != nil {
             isSharing = true
@@ -60,6 +69,7 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
     /// WhenInUse 먼저, 이미 허용돼 있으면 Always 로 업그레이드 요청
     func requestAuthorization() {
+        guard Self.isEnabled else { return }
         switch authStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse: manager.requestAlwaysAuthorization()
@@ -70,7 +80,7 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
     // MARK: - 느슨
 
     private func startLoose() {
-        guard isSharing, isAuthorized else { return }
+        guard Self.isEnabled, isSharing, isAuthorized else { return }
         if CLLocationManager.significantLocationChangeMonitoringAvailable() {
             manager.startMonitoringSignificantLocationChanges()
         }
@@ -86,7 +96,7 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
     // MARK: - 정밀
 
     func startPrecise(seconds: TimeInterval = 180) {
-        guard isSharing, isAuthorized, TokenStore.shared.access != nil else { return }
+        guard Self.isEnabled, isSharing, isAuthorized, TokenStore.shared.access != nil else { return }
         if !isPrecise {
             isPrecise = true
             // Always 일 때만 백그라운드 갱신 허용 (아니면 크래시 위험)

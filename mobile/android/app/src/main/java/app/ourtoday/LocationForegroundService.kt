@@ -35,6 +35,8 @@ class LocationForegroundService : Service() {
         private const val INTERVAL_MS = 5_000L
 
         fun start(context: Context) {
+            // 기능이 꺼져 있으면 서비스가 매니페스트에 선언돼 있지도 않음
+            if (!LocationEngine.ENABLED) return
             try {
                 ContextCompat.startForegroundService(context, Intent(context, LocationForegroundService::class.java))
             } catch (_: Exception) {
