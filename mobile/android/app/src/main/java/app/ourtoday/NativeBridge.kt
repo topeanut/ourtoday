@@ -26,6 +26,7 @@ class NativeBridge(
         fun onAuthToken(access: String?, refresh: String?, clear: Boolean)
         fun onLocationShare(enabled: Boolean)
         fun onLocationStatus()
+        fun onRequestReview()
     }
 
     private val mainHandler = android.os.Handler(Looper.getMainLooper())
@@ -58,6 +59,7 @@ class NativeBridge(
                 )
                 "locationShare" -> handler.onLocationShare(message.optBoolean("enabled", false))
                 "locationStatus" -> handler.onLocationStatus()
+                "requestReview" -> handler.onRequestReview()
             }
         }
     }
