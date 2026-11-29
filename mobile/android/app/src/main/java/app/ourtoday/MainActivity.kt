@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
@@ -31,6 +32,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.play.core.review.ReviewManagerFactory
 
 class MainActivity : AppCompatActivity(), NativeBridge.Handler {
 
@@ -162,7 +164,7 @@ class MainActivity : AppCompatActivity(), NativeBridge.Handler {
             allowContentAccess = true
             mediaPlaybackRequiresUserGesture = true
             setSupportMultipleWindows(false)
-            userAgentString = "$userAgentString OurTodayApp/1.0 (android)"
+            userAgentString = "$userAgentString OurTodayApp/1.1 (android)"
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
@@ -310,6 +312,19 @@ class MainActivity : AppCompatActivity(), NativeBridge.Handler {
     override fun onLocationStatus() {
         LocationEngine.init(applicationContext)
         sendLocationState()
+    }
+
+    /** 인앱 리뷰 요청. OS 공식 팝업만 사용하고, 실패는 로그만 남긴다 */
+    override fun onRequestReview() {
+        val manager = ReviewManagerFactory.create(this)
+        manager.requestReviewFlow().addOnCompleteListener { request ->
+            if (isFinishing || isDestroyed) return@addOnCompleteListener
+            if (request.isSuccessful) {
+                manager.launchReviewFlow(this, request.result)
+            } else {
+                Log.w("MainActivity", "requestReviewFlow failed", request.exception)
+            }
+        }
     }
 
     private fun enableSharing() {
