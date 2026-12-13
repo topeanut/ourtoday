@@ -3,6 +3,7 @@ package com.ourtoday.api.location;
 import com.ourtoday.api.common.error.BusinessException;
 import com.ourtoday.api.common.error.ErrorCode;
 import com.ourtoday.api.common.guard.RequireCouple;
+import com.ourtoday.api.location.dto.LocationNoticeResponse;
 import com.ourtoday.api.location.dto.PartnerLocationResponse;
 import com.ourtoday.api.location.dto.PointsUploadRequest;
 import com.ourtoday.api.location.dto.SharingRequest;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Tag(name = "Location", description = "실시간 위치 공유")
@@ -37,6 +39,7 @@ import java.util.UUID;
 public class LocationController {
 
     private final LocationService locationService;
+    private final LocationNoticeService noticeService;
     private final LocationFeature feature;
 
     /** 이 컨트롤러의 모든 요청 전에 실행 — 기능이 꺼져 있으면 엔드포인트가 없는 것처럼 404 */
@@ -93,5 +96,11 @@ public class LocationController {
     public TrackResponse getTrack(@AuthenticationPrincipal UUID userId,
                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return locationService.getTrack(userId, date);
+    }
+
+    @Operation(summary = "내 위치가 상대에게 제공된 사실 통보 알림함 (최근 50개)")
+    @GetMapping("/notices")
+    public List<LocationNoticeResponse> getNotices(@AuthenticationPrincipal UUID userId) {
+        return noticeService.latest(userId);
     }
 }
