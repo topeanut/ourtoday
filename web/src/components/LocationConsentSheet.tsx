@@ -46,16 +46,22 @@ export function LocationConsentSheet({
   const [showTerms, setShowTerms] = useState(false);
   const [push, setPush] = useState<PushState | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+
+  // 열리는 순간에만 선택 초기화 (열려 있는 동안 initialBatch 가 바뀌어도 사용자의 선택을 덮지 않음).
+  // effect 대신 렌더 중에 prop 변화를 반영하는 React 권장 패턴
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setTerms(false);
+      setAdult(false);
+      setBatch(initialBatch);
+      setShowTerms(false);
+    }
+  }
 
   useEffect(() => {
-    if (!open) return;
-    setTerms(false);
-    setAdult(false);
-    setBatch(initialBatch);
-    setShowTerms(false);
-    if (isApp()) void getPushState().then(setPush);
-    // 열릴 때만 초기화 (열려 있는 동안 값이 바뀌어도 사용자의 선택을 덮지 않음)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (open && isApp()) void getPushState().then(setPush);
   }, [open]);
 
   const askPush = async () => {
