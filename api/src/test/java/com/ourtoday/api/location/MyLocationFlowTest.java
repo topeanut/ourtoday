@@ -172,11 +172,23 @@ class MyLocationFlowTest {
         save(meId, 1, 1, DAY.atTime(5, 0));
         save(partnerId, 1, 1, DAY.atTime(5, 0));
 
-        mvc.perform(delete("/api/v1/location/my-track").header("Authorization", me))
+        mvc.perform(delete("/api/v1/location/my-track/all").header("Authorization", me))
             .andExpect(status().isNoContent());
 
         assertThat(dailyRepository.findAll()).extracting(LocationDaily::getUserId).containsExactly(partnerId);
         assertThat(pointRepository.findAll()).extracting(LocationPoint::getUserId).containsExactly(partnerId);
+    }
+
+    @Test
+    void date가_없거나_비면_400이고_아무것도_안_지운다() throws Exception {
+        save(meId, 1, 1, DAY.atTime(5, 0));
+
+        mvc.perform(delete("/api/v1/location/my-track").header("Authorization", me))
+            .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/v1/location/my-track").param("date", "").header("Authorization", me))
+            .andExpect(status().isBadRequest());
+
+        assertThat(pointRepository.findAll()).hasSize(1);
     }
 
     @Test

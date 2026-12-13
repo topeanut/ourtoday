@@ -69,12 +69,13 @@ public class MyLocationService {
     }
 
     @Transactional
+    public void deleteAllMyTrack(UUID userId) {
+        pointRepository.deleteAllByUser(userId);
+        dailyRepository.deleteAllByUser(userId);
+    }
+
+    @Transactional
     public void deleteMyTrack(UUID userId, LocalDate date) {
-        if (date == null) {
-            pointRepository.deleteAllByUser(userId);
-            dailyRepository.deleteAllByUser(userId);
-            return;
-        }
         pointRepository.deleteByUserIdAndCapturedAtBetween(userId, dayStart(date), dayStart(date.plusDays(1)));
         dailyRepository.deleteByUserIdAndDate(userId, date);
     }

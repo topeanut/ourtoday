@@ -59,13 +59,19 @@ public class MyLocationController {
         return myLocationService.getMyTrackDates(userId, from, to);
     }
 
-    @Operation(summary = "내 경로 삭제 (date 지정 시 그날만, 없으면 전체)")
+    @Operation(summary = "내 경로 삭제 (그날 하루만, date 필수)")
     @DeleteMapping("/my-track")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMyTrack(@AuthenticationPrincipal UUID userId,
-                              @RequestParam(required = false)
-                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         myLocationService.deleteMyTrack(userId, date);
+    }
+
+    @Operation(summary = "내 경로 전체 삭제 (요약 + 원본)")
+    @DeleteMapping("/my-track/all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAllMyTrack(@AuthenticationPrincipal UUID userId) {
+        myLocationService.deleteAllMyTrack(userId);
     }
 
     @Operation(summary = "위치 동의 철회 (내 위치 관련 데이터 전부 삭제)")
