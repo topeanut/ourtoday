@@ -98,7 +98,7 @@ class LocationPartnerFlowTest {
 
     private void toggle(String token, boolean enabled) throws Exception {
         mvc.perform(put("/api/v1/location/sharing").header("Authorization", token)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + "}"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true}"))
             .andExpect(status().isOk());
     }
 

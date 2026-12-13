@@ -51,7 +51,7 @@ public class LocationController {
     @PutMapping("/sharing")
     public SharingResponse setSharing(@AuthenticationPrincipal UUID userId,
                                       @Valid @RequestBody SharingRequest request) {
-        return locationService.setSharing(userId, request.enabled());
+        return locationService.setSharing(userId, request);
     }
 
     @Operation(summary = "나/상대 위치 공유 상태")
