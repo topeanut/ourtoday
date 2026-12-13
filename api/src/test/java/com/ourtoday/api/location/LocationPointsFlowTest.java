@@ -109,7 +109,7 @@ class LocationPointsFlowTest {
 
     private void toggle(boolean enabled) throws Exception {
         mvc.perform(put("/api/v1/location/sharing").header("Authorization", me)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true}"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true,\"ageConfirmed\":true}"))
             .andExpect(status().isOk());
     }
 

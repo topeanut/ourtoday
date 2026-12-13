@@ -123,7 +123,7 @@ class LocationSharingFlowTest {
 
     private ResultActions toggle(String token, boolean enabled) throws Exception {
         return mvc.perform(put("/api/v1/location/sharing").header("Authorization", token)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true}"));
+            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true,\"ageConfirmed\":true}"));
     }
 
     private UUID newUser(String nickname) {

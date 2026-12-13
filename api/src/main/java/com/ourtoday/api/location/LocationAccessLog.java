@@ -17,7 +17,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * 상대 위치를 본(요청한) 접근 이력. 정밀 요청 성공마다 1행 append
+ * 내 위치가 상대에게 제공된 기록(위치정보법 확인자료). 대략 위치·이동 경로는 같은 viewer→target 10분에 1행,
+ * 정확한 위치는 요청마다 1행 append
  */
 @Entity
 @Table(name = "location_access_log", indexes = @Index(name = "idx_location_access_log_target_started", columnList = "target_id, started_at"))

@@ -54,7 +54,7 @@ class LocationNoticePushTest {
         coupleId = coupleService.join(targetId, coupleService.createInvite(viewerId).inviteCode()).id();
         targetToken = "tok-" + UUID.randomUUID();
         tokenService.register(targetId, targetToken, PushPlatform.ANDROID);
-        locationService.setSharing(targetId, new SharingRequest(true, true, false));
+        locationService.setSharing(targetId, new SharingRequest(true, true, true, false));
         pointRepository.save(LocationPoint.of(targetId, 37.5, 127.0, null, clock.instant(), PointSource.COARSE));
     }
 

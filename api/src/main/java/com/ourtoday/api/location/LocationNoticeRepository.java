@@ -14,6 +14,11 @@ public interface LocationNoticeRepository extends JpaRepository<LocationNotice, 
 
     void deleteByUserId(UUID userId);
 
+    /** 보관기간이 지난 알림 삭제 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from LocationNotice n where n.createdAt < :cutoff")
+    void deleteOlderThan(@Param("cutoff") java.time.Instant cutoff);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from LocationNotice n where n.userId = :userId")
     void deleteAllByUser(@Param("userId") UUID userId);

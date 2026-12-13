@@ -71,6 +71,11 @@ public class LocationShare {
         this.batchNotice = batchNotice;
     }
 
+    /** 실제 공유 중: 켜져 있고 동의 기록이 있어야 한다 (동의 없이 켜진 예전 행은 공유로 보지 않음) */
+    public boolean isSharing() {
+        return enabled && termsAgreedAt != null;
+    }
+
     public boolean isBatchNotice() {
         return Boolean.TRUE.equals(batchNotice);
     }
