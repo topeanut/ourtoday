@@ -29,13 +29,16 @@ function Check({ checked, onChange, children }: { checked: boolean; onChange: (v
 export function LocationConsentSheet({
   open,
   loading,
+  initialBatch = false,
   onClose,
   onConfirm,
 }: {
   open: boolean;
   loading?: boolean;
+  /** 현재 설정된 "30일마다 모아서 받기" 값 (시트를 열 때 체크 상태의 초기값) */
+  initialBatch?: boolean;
   onClose: () => void;
-  onConfirm: (opts: { termsAgreed: true; batchNotice: boolean }) => void;
+  onConfirm: (opts: { termsAgreed: true; ageConfirmed: true; batchNotice: boolean }) => void;
 }) {
   const [terms, setTerms] = useState(false);
   const [adult, setAdult] = useState(false);
@@ -48,9 +51,11 @@ export function LocationConsentSheet({
     if (!open) return;
     setTerms(false);
     setAdult(false);
-    setBatch(false);
+    setBatch(initialBatch);
     setShowTerms(false);
     if (isApp()) void getPushState().then(setPush);
+    // 열릴 때만 초기화 (열려 있는 동안 값이 바뀌어도 사용자의 선택을 덮지 않음)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const askPush = async () => {
@@ -112,7 +117,7 @@ export function LocationConsentSheet({
       )}
 
       <SheetActions>
-        <Button loading={loading} disabled={!terms || !adult} onClick={() => onConfirm({ termsAgreed: true, batchNotice: batch })}>
+        <Button loading={loading} disabled={!terms || !adult} onClick={() => onConfirm({ termsAgreed: true, ageConfirmed: true, batchNotice: batch })}>
           켜기
         </Button>
         <Button variant="ghost" className="bg-black/5" disabled={loading} onClick={onClose}>

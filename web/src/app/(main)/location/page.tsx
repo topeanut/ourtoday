@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AppShell";
 import { BackIcon, ChevronRight, MapPin } from "@/components/Icons";
 import { Button, Card, IconButton, Toggle } from "@/components/ui";
-import { formatDay, relativeTime, todayKst } from "@/lib/date";
+import { formatDay, formatMonthDayKst, kstYmd, relativeTime, todayKst } from "@/lib/date";
 import {
   getNotices,
   getTrack,
@@ -291,7 +291,11 @@ export default function LocationPage() {
               {notices.map((n) => (
                 <li key={n.id} className="py-3">
                   <p className="text-[15px]">{n.message}</p>
-                  <p className="mt-0.5 text-xs text-sub">{formatDay(n.createdAt.slice(0, 10), true)}</p>
+                  <p className="mt-0.5 text-xs text-sub">
+                    {n.periodFrom && n.periodTo
+                      ? `${formatMonthDayKst(n.periodFrom)} ~ ${formatMonthDayKst(n.periodTo)}`
+                      : formatDay(kstYmd(n.createdAt), true)}
+                  </p>
                 </li>
               ))}
             </ul>

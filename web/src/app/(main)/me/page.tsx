@@ -64,7 +64,7 @@ export default function MyPage() {
     }
   };
 
-  const toggleSharing = async (enabled: boolean, opts?: { termsAgreed: true; batchNotice: boolean }): Promise<boolean> => {
+  const toggleSharing = async (enabled: boolean, opts?: { termsAgreed: true; ageConfirmed: true; batchNotice: boolean }): Promise<boolean> => {
     const prev: Sharing = sharing.data ?? { mine: false, partner: false };
     sharing.mutate({ ...prev, mine: enabled }, { revalidate: false });
     try {
@@ -84,7 +84,7 @@ export default function MyPage() {
     else void toggleSharing(false);
   };
 
-  const confirmConsent = async (opts: { termsAgreed: true; batchNotice: boolean }) => {
+  const confirmConsent = async (opts: { termsAgreed: true; ageConfirmed: true; batchNotice: boolean }) => {
     setConsentBusy(true);
     const ok = await toggleSharing(true, opts);
     setConsentBusy(false);
@@ -285,7 +285,7 @@ export default function MyPage() {
           stats.mutate();
         }}
       />
-      <LocationConsentSheet open={consentOpen} loading={consentBusy} onClose={() => setConsentOpen(false)} onConfirm={(o) => void confirmConsent(o)} />
+      <LocationConsentSheet open={consentOpen} loading={consentBusy} initialBatch={sharing.data?.batchNotice ?? false} onClose={() => setConsentOpen(false)} onConfirm={(o) => void confirmConsent(o)} />
       <Confirm
         open={confirm === "locWithdraw"}
         title="위치 동의를 철회할까요?"
@@ -294,7 +294,7 @@ export default function MyPage() {
         danger
         loading={busy}
         onConfirm={() => void withdrawLocation()}
-        onClose={() => setConfirm(null)}
+        onClose={() => !busy && setConfirm(null)}
       />
       <Confirm
         open={confirm === "break"}

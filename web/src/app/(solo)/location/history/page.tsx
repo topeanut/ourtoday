@@ -168,7 +168,11 @@ export default function LocationHistoryPage() {
       <Confirm
         open={confirm === "day"}
         title="이 날 경로를 지울까요?"
-        desc={selected ? `${formatDay(selected, true)}의 내 경로가 삭제돼요. 되돌릴 수 없어요.` : undefined}
+        desc={
+          selected
+            ? `${formatDay(selected, true)}의 내 경로가 삭제돼요. 오늘 경로를 지우면 상대 화면의 내 현재 위치도 다음 갱신 때까지 사라져요. 되돌릴 수 없어요.`
+            : undefined
+        }
         confirmText="지우기"
         danger
         loading={busy}
