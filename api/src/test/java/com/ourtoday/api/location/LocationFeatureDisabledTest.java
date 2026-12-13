@@ -51,6 +51,14 @@ class LocationFeatureDisabledTest {
         mvc.perform(get("/api/v1/location/track").param("date", "2026-11-20").header("Authorization", me))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/location/notices").header("Authorization", me)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/location/my-track").param("date", "2026-11-20").header("Authorization", me))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/location/my-track/dates").param("from", "2026-11-01").param("to", "2026-11-30")
+            .header("Authorization", me)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/location/my-track").header("Authorization", me)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/location/my-track").param("date", "2026-11-20").header("Authorization", me))
+            .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/location/consent").header("Authorization", me)).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/location/points").header("Authorization", me)
