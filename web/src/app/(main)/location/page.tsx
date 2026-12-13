@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AppShell";
-import { BackIcon, MapPin } from "@/components/Icons";
+import { BackIcon, ChevronRight, MapPin } from "@/components/Icons";
 import { Button, Card, IconButton, Toggle } from "@/components/ui";
-import { relativeTime, todayKst } from "@/lib/date";
+import { formatDay, relativeTime, todayKst } from "@/lib/date";
 import {
+  getNotices,
   getTrack,
+  type LocationNotice,
   releasePrecise,
   requestPrecise,
   usePartnerLocation,
@@ -52,6 +55,7 @@ export default function LocationPage() {
   const [showRoute, setShowRoute] = useState(true);
   const [track, setTrack] = useState<LatLng[]>([]);
   const [me, setMe] = useState<LatLng | null>(null);
+  const [notices, setNotices] = useState<LocationNotice[] | null>(null);
 
   const preciseOn = preciseUntil !== null;
   const { data } = usePartnerLocation(true, preciseOn);
@@ -88,6 +92,12 @@ export default function LocationPage() {
       () => undefined,
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
     );
+  }, []);
+
+  useEffect(() => {
+    getNotices()
+      .then((list) => setNotices([...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))))
+      .catch(() => setNotices([]));
   }, []);
 
   // 지도가 다시 보일 때(공유 재개) 크기 재계산
@@ -264,6 +274,29 @@ export default function LocationPage() {
             </div>
           </Card>
         </div>
+
+        <Card className="mt-4">
+          <Link href="/location/history" className="flex min-h-11 items-center justify-between font-semibold">
+            내 지난 경로
+            <ChevronRight className="h-4 w-4 text-sub" />
+          </Link>
+        </Card>
+
+        <Card className="mt-4">
+          <h2 className="mb-2 font-bold">위치 제공 알림</h2>
+          {notices === null ? null : notices.length === 0 ? (
+            <p className="text-sm text-sub">아직 받은 알림이 없어요</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {notices.map((n) => (
+                <li key={n.id} className="py-3">
+                  <p className="text-[15px]">{n.message}</p>
+                  <p className="mt-0.5 text-xs text-sub">{formatDay(n.createdAt.slice(0, 10), true)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
     </>
   );

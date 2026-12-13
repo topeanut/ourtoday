@@ -72,6 +72,26 @@ export async function withdrawConsent() {
   }
 }
 
+export interface LocationNotice {
+  id: number;
+  message: string;
+  periodFrom: string | null;
+  periodTo: string | null;
+  createdAt: string;
+}
+
+export const getMyTrack = (date: string) => api<Track>(`/location/my-track?date=${encodeURIComponent(date)}`);
+
+export const getMyTrackDates = (from: string, to: string) =>
+  api<{ dates: string[] }>(`/location/my-track/dates?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+
+export const deleteMyTrackDay = (date: string) =>
+  api<void>(`/location/my-track?date=${encodeURIComponent(date)}`, { method: "DELETE" });
+
+export const deleteAllMyTrack = () => api<void>("/location/my-track/all", { method: "DELETE" });
+
+export const getNotices = () => api<LocationNotice[]>("/location/notices");
+
 export const getPartner = () => api<PartnerLocation>("/location/partner");
 
 export const requestPrecise = () => api<void>("/location/precise", { method: "POST" });
