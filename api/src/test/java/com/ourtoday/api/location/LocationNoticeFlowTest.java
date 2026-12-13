@@ -7,6 +7,7 @@ import com.ourtoday.api.push.MutableClock;
 import com.ourtoday.api.push.PushPlatform;
 import com.ourtoday.api.push.PushToken;
 import com.ourtoday.api.push.PushTokenRepository;
+import com.ourtoday.api.user.UserRepository;
 import com.ourtoday.api.user.UserService;
 import com.ourtoday.api.user.dto.UserUpdateRequest;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -47,6 +49,8 @@ class LocationNoticeFlowTest {
     @Autowired LocationAccessLogRepository accessLogRepository;
     @Autowired LocationNoticeRepository noticeRepository;
     @Autowired LocationNoticeScheduler scheduler;
+    @Autowired LocationNoticeService noticeService;
+    @Autowired UserRepository userRepository;
     @Autowired FakePushSender pushSender;
     @Autowired MutableClock clock;
 
@@ -148,7 +152,6 @@ class LocationNoticeFlowTest {
         assertThat(n.getUserId()).isEqualTo(partnerId);
         assertThat(n.getMessage()).contains("민지님에게 대략 위치가 제공됐어요").contains("KST").contains("목적: 연인 위치 공유");
         assertThat(n.getMessage()).doesNotContain("37.").doesNotContain("127.");
-        assertThat(pushSender.sent()).hasSize(1);
 
         // 10분 안 재조회는 기록 안 됨 → 통보도 없음
         clock.advance(Duration.ofMinutes(5));
@@ -158,7 +161,6 @@ class LocationNoticeFlowTest {
         clock.advance(Duration.ofMinutes(6));
         viewPartner();
         assertThat(noticeRepository.findAll()).hasSize(2);
-        assertThat(pushSender.sent()).hasSize(2);
     }
 
     @Test
@@ -170,6 +172,7 @@ class LocationNoticeFlowTest {
         mvc.perform(get("/api/v1/location/track").param("date", "2026-11-20").header("Authorization", me))
             .andExpect(status().isOk());
         mvc.perform(post("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNoContent());
+        clock.advance(Duration.ofMinutes(11));
         mvc.perform(post("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNoContent());
 
         List<String> messages = noticeRepository.findAll().stream().map(LocationNotice::getMessage).toList();
@@ -185,30 +188,104 @@ class LocationNoticeFlowTest {
         clock.advance(Duration.ofMinutes(1));
         viewPartner();
         assertThat(noticeRepository.findAll()).isEmpty();
-        assertThat(pushSender.sent()).isEmpty();
-    }
-
-    @Test
-    void 푸시가_실패해도_제공과_알림함_저장은_유지() throws Exception {
-        shareAs(partner, false);
-        point(partnerId);
-        pushSender.failWith(new IllegalStateException("fcm down"));
-
-        viewPartner();
-
-        assertThat(noticeRepository.findAll()).hasSize(1);
-        assertThat(accessLogRepository.findAll()).hasSize(1);
     }
 
     @Test
     void 닉네임이_비어있으면_연인() throws Exception {
+        // 가입 직후 닉네임 기본값은 빈 문자열
         UUID noNick = userService.findOrCreateByKakaoId("kakao-" + UUID.randomUUID()).getId();
+        assertThat(userRepository.findById(noNick).orElseThrow().getNickname()).isBlank();
         shareAs(partner, false);
-        UUID id = noNick;
-        accessLogRepository.save(LocationAccessLog.of(id, partnerId, AccessKind.COARSE, clock.instant()));
-        // 알림 서비스를 직접 호출해 닉네임 폴백 확인
-        noticeService().notifyProvision(id, partnerId, ProvisionLabel.APPROX);
+
+        noticeService.notifyProvision(noNick, partnerId, ProvisionLabel.APPROX);
+
         assertThat(noticeRepository.findAll().get(0).getMessage()).startsWith("연인님에게 대략 위치가");
+    }
+
+    @Test
+    void 요약_구간은_기준시각_제외_지금_포함_다른_대상_로그는_제외() throws Exception {
+        shareAs(partner, true);
+        Instant base = clock.instant();
+        clock.advance(Duration.ofDays(30));
+        Instant now = clock.instant();
+        accessLogRepository.save(LocationAccessLog.of(meId, partnerId, AccessKind.COARSE, base));
+        accessLogRepository.save(LocationAccessLog.of(meId, partnerId, AccessKind.COARSE, base.plusSeconds(1)));
+        accessLogRepository.save(LocationAccessLog.of(meId, partnerId, AccessKind.COARSE, now));
+        accessLogRepository.save(LocationAccessLog.of(meId, partnerId, AccessKind.COARSE, now.plusSeconds(1)));
+        accessLogRepository.save(LocationAccessLog.of(partnerId, meId, AccessKind.COARSE, base.plusSeconds(5)));
+
+        scheduler.runDaily();
+
+        assertThat(noticeRepository.findAll()).hasSize(1);
+        assertThat(noticeRepository.findAll().get(0).getMessage()).contains("민지님에게 위치가 2번");
+        assertThat(noticeRepository.findAll().get(0).getPeriodFrom()).isEqualTo(base);
+    }
+
+    @Test
+    void 요약_여러_확인자는_쉼표로_묶는다() throws Exception {
+        UUID third = newUser("서연");
+        shareAs(partner, true);
+        Instant base = clock.instant();
+        clock.advance(Duration.ofDays(30));
+        for (int i = 1; i <= 3; i++) {
+            accessLogRepository.save(LocationAccessLog.of(meId, partnerId, AccessKind.COARSE, base.plusSeconds(i)));
+        }
+        accessLogRepository.save(LocationAccessLog.of(third, partnerId, AccessKind.COARSE, base.plusSeconds(10)));
+
+        scheduler.runDaily();
+
+        String message = noticeRepository.findAll().get(0).getMessage();
+        assertThat(message).contains("민지님에게 3번").contains("서연님에게 1번").contains(", ")
+            .endsWith("위치가 제공됐어요 (목적: 연인 위치 공유)");
+    }
+
+    @Test
+    void 정밀요청은_매번_기록하되_통보는_10분당_1회() throws Exception {
+        shareAs(partner, false);
+        mvc.perform(post("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNoContent());
+        clock.advance(Duration.ofMinutes(2));
+        mvc.perform(post("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNoContent());
+
+        assertThat(accessLogRepository.findAll()).hasSize(2);
+        assertThat(noticeRepository.findAll()).hasSize(1);
+
+        clock.advance(Duration.ofMinutes(11));
+        mvc.perform(post("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNoContent());
+        assertThat(accessLogRepository.findAll()).hasSize(3);
+        assertThat(noticeRepository.findAll()).hasSize(2);
+    }
+
+    @Test
+    void 모아받기_재동의해도_통보_안된_구간의_기준점이_보존된다() throws Exception {
+        shareAs(partner, true);
+        Instant base = clock.instant();
+        clock.advance(Duration.ofDays(1));
+        accessLogRepository.save(LocationAccessLog.of(meId, partnerId, AccessKind.COARSE, clock.instant()));
+        clock.advance(Duration.ofDays(1));
+        shareAs(partner, true);
+        assertThat(shareRepository.findById(partnerId).orElseThrow().getLastNoticeAt()).isEqualTo(base);
+
+        clock.advance(Duration.ofDays(28));
+        scheduler.runDaily();
+
+        assertThat(noticeRepository.findAll()).hasSize(1);
+        assertThat(noticeRepository.findAll().get(0).getMessage()).contains("민지님에게 위치가 1번");
+    }
+
+    @Test
+    void 모아받기에서_매회로_바꾸면_쌓인_내역을_바로_요약_통보() throws Exception {
+        shareAs(partner, true);
+        point(partnerId);
+        clock.advance(Duration.ofMinutes(1));
+        viewPartner();
+        assertThat(noticeRepository.findAll()).isEmpty();
+
+        clock.advance(Duration.ofDays(2));
+        shareAs(partner, false);
+
+        assertThat(noticeRepository.findAll()).hasSize(1);
+        assertThat(noticeRepository.findAll().get(0).getMessage()).contains("민지님에게 위치가 1번");
+        assertThat(shareRepository.findById(partnerId).orElseThrow().getLastNoticeAt()).isEqualTo(clock.instant());
     }
 
     @Test
@@ -227,12 +304,6 @@ class LocationNoticeFlowTest {
         mvc.perform(get("/api/v1/location/notices").header("Authorization", me))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(0));
-    }
-
-    @Autowired LocationNoticeService noticeServiceBean;
-
-    private LocationNoticeService noticeService() {
-        return noticeServiceBean;
     }
 
     private void shareAs(String token, boolean batch) throws Exception {

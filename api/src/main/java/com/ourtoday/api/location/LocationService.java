@@ -62,6 +62,10 @@ public class LocationService {
             share.changeTo(enabled);
         }
         if (enabled) {
+            // 모아 받기 → 매회 받기로 바꾸면 쌓인 내역을 먼저 요약 통보 (동의 정보 갱신 전 기준점 사용)
+            if (share.isBatchNotice() && !Boolean.TRUE.equals(request.batchNotice())) {
+                noticeService.flushSummary(share);
+            }
             share.agreeTerms(clock.instant(), Boolean.TRUE.equals(request.batchNotice()));
         }
         if (previous != enabled) {
@@ -177,8 +181,13 @@ public class LocationService {
         } else {
             active.forEach(r -> r.expireAt(expiresAt));
         }
+        // 확인자료는 매번 기록하되, 통보는 같은 viewer→target 정밀 요청 10분당 1회만 (정밀 요청은 연장·재요청이 잦음)
+        boolean alreadyNotified = accessLogRepository.existsByViewerIdAndTargetIdAndKindAndStartedAtAfter(
+            userId, partnerId, AccessKind.PRECISE, now.minus(PROVISION_DEDUP));
         accessLogRepository.save(LocationAccessLog.of(userId, partnerId, AccessKind.PRECISE, now));
-        noticeService.notifyProvision(userId, partnerId, ProvisionLabel.PRECISE);
+        if (!alreadyNotified) {
+            noticeService.notifyProvision(userId, partnerId, ProvisionLabel.PRECISE);
+        }
         pushDispatcher.sendDataToUsers(List.of(partnerId),
             new DataPush("location_precise_on", Map.of("expiresAt", expiresAt.toString())));
     }
