@@ -57,6 +57,15 @@ public class LocationShare {
     }
 
     public void agreeTerms(Instant at, boolean batchNotice) {
+        if (batchNotice) {
+            if (!isBatchNotice()) {
+                // 매회 → 모아 받기 전환: 이전 통보 기준점은 버리고 지금부터 새로 센다
+                this.lastNoticeAt = null;
+            } else if (lastNoticeAt == null && termsAgreedAt != null) {
+                // 재동의로 동의 시각이 밀려도 아직 통보 안 된 구간이 사라지지 않게 기준점 보존
+                this.lastNoticeAt = termsAgreedAt;
+            }
+        }
         this.termsAgreedAt = at;
         this.termsVersion = LOCATION_TERMS_VERSION;
         this.batchNotice = batchNotice;
