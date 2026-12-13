@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import { api, errorMessage, fetcher } from "@/lib/api";
 import { clearToken, logout } from "@/lib/auth";
@@ -249,6 +250,10 @@ export default function MyPage() {
               </span>
               <Toggle label="위치 공유" checked={sharing.data?.mine ?? false} onChange={onToggleSharing} />
             </label>
+            <Link href="/location/history" className="flex min-h-11 items-center justify-between py-2 text-[15px]">
+              내 지난 경로
+              <ChevronRight className="h-4 w-4 text-sub" />
+            </Link>
             <button type="button" className="min-h-11 text-sm text-sub underline" onClick={() => setConfirm("locWithdraw")}>
               위치 동의 철회
             </button>
