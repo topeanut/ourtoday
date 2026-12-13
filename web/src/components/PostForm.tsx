@@ -157,7 +157,8 @@ export function PostForm({
         </div>
       </div>
 
-      <div className="group-data-[keyboard=open]:hidden">
+      {/* 본문 입력 중엔 숨기되, 장소 검색칸에 포커스가 있으면 유지 (숨기면 포커스가 빠져 키보드가 닫혔다 열리며 깜빡임) */}
+      <div className="group-data-[keyboard=open]:not-focus-within:hidden">
         <LocationPicker value={location} onChange={setLocation} />
       </div>
 
