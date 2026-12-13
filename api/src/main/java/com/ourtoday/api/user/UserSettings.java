@@ -40,6 +40,12 @@ public class UserSettings {
     @Column(name = "notify_reaction", nullable = false, columnDefinition = "boolean not null default true")
     private boolean notifyReaction = true;
 
+    @Column(name = "notify_comment", nullable = false, columnDefinition = "boolean not null default true")
+    private boolean notifyComment = true;
+
+    @Column(name = "notify_calendar_memo", nullable = false, columnDefinition = "boolean not null default true")
+    private boolean notifyCalendarMemo = true;
+
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -51,9 +57,12 @@ public class UserSettings {
     }
 
     /** null 인 항목은 기존 값을 유지한다. */
-    public void updateNotificationSettings(Boolean memoryToday, Boolean partnerPost, Boolean reaction) {
+    public void updateNotificationSettings(Boolean memoryToday, Boolean partnerPost, Boolean reaction,
+                                           Boolean comment, Boolean calendarMemo) {
         if (memoryToday != null) this.notifyMemoryToday = memoryToday;
         if (partnerPost != null) this.notifyPartnerPost = partnerPost;
         if (reaction != null) this.notifyReaction = reaction;
+        if (comment != null) this.notifyComment = comment;
+        if (calendarMemo != null) this.notifyCalendarMemo = calendarMemo;
     }
 }

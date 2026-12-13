@@ -4,10 +4,12 @@ import com.ourtoday.api.comment.dto.CommentResponse;
 import com.ourtoday.api.common.error.BusinessException;
 import com.ourtoday.api.common.error.ErrorCode;
 import com.ourtoday.api.post.PostService;
+import com.ourtoday.api.push.event.CommentCreatedEvent;
 import com.ourtoday.api.user.ProfileImageResolver;
 import com.ourtoday.api.user.User;
 import com.ourtoday.api.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ public class CommentService {
     private final PostService postService;
     private final UserRepository userRepository;
     private final ProfileImageResolver profileImages;
+    private final ApplicationEventPublisher publisher;
 
     @Transactional(readOnly = true)
     public List<CommentResponse> list(UUID userId, UUID postId) {
@@ -38,6 +41,7 @@ public class CommentService {
     public CommentResponse create(UUID userId, UUID postId, String content) {
         postService.getPostInMyCouple(userId, postId);
         Comment comment = commentRepository.save(Comment.create(postId, userId, content));
+        publisher.publishEvent(new CommentCreatedEvent(postId, userId));
         return toResponse(comment, loadUsers(List.of(comment)));
     }
 
