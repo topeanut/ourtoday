@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    # 1GB VM: 연결 하나 = Postgres 프로세스 하나(~12MB). 기본 10개 → 5개 (@Async 푸시 작업 몫 포함)
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 2
 
   jpa:
     hibernate:
@@ -38,6 +42,11 @@ springdoc:
 server:
   # Nginx 리버스 프록시 뒤에서 {baseUrl} 이 https/도메인으로 잡히도록
   forward-headers-strategy: framework
+  # 1GB VM: 요청 몰릴 때 스레드(스택+버퍼)로 메모리가 튀지 않게 기본 200 → 20. SSE/WebSocket 없어서 충분
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 4
 
 management:
   endpoints:
