@@ -7,6 +7,7 @@ import com.ourtoday.api.couple.CoupleUnlinkingEvent;
 import com.ourtoday.api.location.dto.LatLng;
 import com.ourtoday.api.location.dto.PartnerLocationResponse;
 import com.ourtoday.api.location.dto.PointsUploadRequest;
+import com.ourtoday.api.location.dto.SharingRequest;
 import com.ourtoday.api.location.dto.SharingResponse;
 import com.ourtoday.api.location.dto.TrackResponse;
 import com.ourtoday.api.push.DataPush;
@@ -30,6 +31,8 @@ import java.util.UUID;
 public class LocationService {
 
     static final Duration PRECISE_TTL = Duration.ofMinutes(3);
+    /** 폴링마다 확인자료가 쌓이지 않게 같은 viewer→target·kind 는 이 간격에 1행만 */
+    static final Duration PROVISION_DEDUP = Duration.ofMinutes(10);
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final LocationShareRepository shareRepository;
@@ -42,16 +45,23 @@ public class LocationService {
     private final CoupleService coupleService;
     private final Clock clock;
 
-    /** 실제로 상태가 바뀔 때만 이력 append (같은 값 PUT 은 무시) */
+    /** 실제로 상태가 바뀔 때만 이력 append (같은 값 PUT 은 무시). 켤 때는 약관 동의 필수이며 켤 때마다 동의 정보 갱신 */
     @Transactional
-    public SharingResponse setSharing(UUID userId, boolean enabled) {
+    public SharingResponse setSharing(UUID userId, SharingRequest request) {
+        boolean enabled = request.enabled();
+        if (enabled && !Boolean.TRUE.equals(request.termsAgreed())) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "위치 공유를 켜려면 약관 동의가 필요합니다.");
+        }
         UUID coupleId = coupleService.getConnectedCoupleId(userId);
         LocationShare share = shareRepository.findById(userId).orElse(null);
         boolean previous = share != null && share.isEnabled();
         if (share == null) {
-            shareRepository.save(LocationShare.of(userId, enabled));
+            share = shareRepository.save(LocationShare.of(userId, enabled));
         } else {
             share.changeTo(enabled);
+        }
+        if (enabled) {
+            share.agreeTerms(clock.instant(), Boolean.TRUE.equals(request.batchNotice()));
         }
         if (previous != enabled) {
             eventRepository.save(LocationShareEvent.of(userId, enabled, clock.instant()));
@@ -92,7 +102,7 @@ public class LocationService {
     }
 
     /** 상대가 공유 중일 때만 최신 점을 준다. OFF 면 점이 남아 있어도 노출하지 않음 */
-    @Transactional(readOnly = true)
+    @Transactional
     public PartnerLocationResponse getPartnerLocation(UUID userId) {
         UUID coupleId = coupleService.getConnectedCoupleId(userId);
         UUID partnerId = coupleService.getPartnerId(coupleId, userId);
@@ -101,8 +111,11 @@ public class LocationService {
         }
         boolean preciseActive = hasActivePreciseRequest(partnerId);
         return pointRepository.findTopByUserIdOrderByCapturedAtDesc(partnerId)
-            .map(p -> new PartnerLocationResponse(true, new LatLng(p.getLat(), p.getLng()),
-                p.getCapturedAt(), preciseActive))
+            .map(p -> {
+                recordProvision(userId, partnerId, AccessKind.COARSE);
+                return new PartnerLocationResponse(true, new LatLng(p.getLat(), p.getLng()),
+                    p.getCapturedAt(), preciseActive);
+            })
             .orElseGet(() -> new PartnerLocationResponse(true, null, null, preciseActive));
     }
 
@@ -111,14 +124,14 @@ public class LocationService {
      * 요약은 현재 커플에서 만든 것만 — 해제 후 새 상대에게 이전 관계 시절 경로가 보이지 않게 한다
      * (raw 는 해제 때 삭제되므로 남은 건 현재 커플 기간 것)
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public TrackResponse getTrack(UUID userId, LocalDate date) {
         UUID coupleId = coupleService.getConnectedCoupleId(userId);
         UUID partnerId = coupleService.getPartnerId(coupleId, userId);
         if (!isSharing(partnerId)) {
             return new TrackResponse(List.of(), 0);
         }
-        return dailyRepository.findByUserIdAndDateAndCoupleId(partnerId, date, coupleId)
+        TrackResponse track = dailyRepository.findByUserIdAndDateAndCoupleId(partnerId, date, coupleId)
             .map(d -> new TrackResponse(PolylineSimplifier.decode(d.getPolyline()), d.getPointCount()))
             .orElseGet(() -> {
                 List<LatLng> path = pointRepository
@@ -127,6 +140,25 @@ public class LocationService {
                     .stream().map(p -> new LatLng(p.getLat(), p.getLng())).toList();
                 return new TrackResponse(path, path.size());
             });
+        // 경로가 실제로 나간 경우만 제공 사실로 기록
+        if (!track.path().isEmpty()) {
+            recordProvision(userId, partnerId, AccessKind.COARSE);
+        }
+        return track;
+    }
+
+    /**
+     * 위치 제공 사실(확인자료) 기록. 같은 viewer→target·kind 가 10분 안에 이미 있으면 건너뛰고 false.
+     * 새로 기록했으면 true (제공 통보 훅용)
+     */
+    boolean recordProvision(UUID viewerId, UUID targetId, AccessKind kind) {
+        Instant now = clock.instant();
+        if (accessLogRepository.existsByViewerIdAndTargetIdAndKindAndStartedAtAfter(
+            viewerId, targetId, kind, now.minus(PROVISION_DEDUP))) {
+            return false;
+        }
+        accessLogRepository.save(LocationAccessLog.of(viewerId, targetId, kind, now));
+        return true;
     }
 
     /** 활성 요청이면 만료만 연장(멱등), 아니면 새로 생성. 성공마다 접근로그 1행 + 상대에게 무음 푸시(매번, 깨우기 신뢰성) */
@@ -216,6 +248,7 @@ public class LocationService {
 
     private SharingResponse response(UUID coupleId, UUID userId, boolean mine) {
         UUID partnerId = coupleService.getPartnerId(coupleId, userId);
-        return new SharingResponse(mine, isSharing(partnerId));
+        boolean batch = shareRepository.findById(userId).map(LocationShare::isBatchNotice).orElse(false);
+        return new SharingResponse(mine, isSharing(partnerId), batch);
     }
 }
