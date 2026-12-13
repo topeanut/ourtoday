@@ -41,7 +41,7 @@
             android:resource="@color/brand" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="records" />
+            android:value="records_v2" />
 
         <activity
             android:name=".MainActivity"

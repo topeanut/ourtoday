@@ -16,7 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 public class FcmPushSender implements PushSender {
 
     static final String TITLE = "오늘의 우리";
-    static final String ANDROID_CHANNEL_ID = "records";
+    /** 앱 1.2.1+ 의 HIGH 채널. 이 채널이 없는 옛 앱은 FCM 이 매니페스트 기본 채널("records")로 보냄 */
+    static final String ANDROID_CHANNEL_ID = "records_v2";
 
     private final FirebaseMessaging messaging;
 
