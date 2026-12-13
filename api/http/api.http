@@ -185,7 +185,7 @@ PATCH {{host}}/api/v1/users/me/settings
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "notifyMemoryToday": true, "notifyPartnerPost": false }
+{ "notifyMemoryToday": true, "notifyPartnerPost": false, "notifyComment": true, "notifyCalendarMemo": false }
 
 ### 사귄 날짜 수정
 PATCH {{host}}/api/v1/couples/me

@@ -8,9 +8,11 @@ import com.ourtoday.api.calendar.dto.PlaceLocation;
 import com.ourtoday.api.common.error.BusinessException;
 import com.ourtoday.api.common.error.ErrorCode;
 import com.ourtoday.api.couple.CoupleService;
+import com.ourtoday.api.push.event.CalendarMemoCreatedEvent;
 import com.ourtoday.api.user.User;
 import com.ourtoday.api.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -34,6 +36,7 @@ public class CalendarMemoService {
     private final CalendarMemoRepository calendarMemoRepository;
     private final UserRepository userRepository;
     private final CoupleService coupleService;
+    private final ApplicationEventPublisher publisher;
 
     @Transactional
     public CalendarMemoResponse create(UUID userId, CalendarMemoCreateRequest request) {
@@ -41,6 +44,7 @@ public class CalendarMemoService {
         CalendarMemo memo = calendarMemoRepository.saveAndFlush(CalendarMemo.create(coupleId, userId, request.date(),
             request.title().strip(), blankToNull(request.description()), normalizeColor(request.color()),
             lat(request.location()), lng(request.location()), name(request.location())));
+        publisher.publishEvent(new CalendarMemoCreatedEvent(coupleId, userId, memo.getDate()));
         return toResponse(memo, loadUsers(List.of(userId)));
     }
 

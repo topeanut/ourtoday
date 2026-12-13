@@ -125,6 +125,8 @@ export interface Settings {
   notifyMemoryToday: boolean;
   notifyPartnerPost: boolean;
   notifyReaction: boolean;
+  notifyComment: boolean;
+  notifyCalendarMemo: boolean;
 }
 
 export interface PresignedUrl {

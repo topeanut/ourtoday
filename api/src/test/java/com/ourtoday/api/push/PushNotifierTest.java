@@ -1,5 +1,8 @@
 package com.ourtoday.api.push;
 
+import com.ourtoday.api.calendar.CalendarMemoService;
+import com.ourtoday.api.calendar.dto.CalendarMemoCreateRequest;
+import com.ourtoday.api.comment.CommentService;
 import com.ourtoday.api.couple.CoupleService;
 import com.ourtoday.api.post.PostRepository;
 import com.ourtoday.api.post.PostService;
@@ -44,6 +47,8 @@ class PushNotifierTest {
     @Autowired CoupleService coupleService;
     @Autowired PostService postService;
     @Autowired ReactionService reactionService;
+    @Autowired CommentService commentService;
+    @Autowired CalendarMemoService memoService;
     @Autowired PushTokenService tokenService;
     @Autowired PostRepository postRepository;
     @Autowired ApplicationEventPublisher publisher;
@@ -75,6 +80,8 @@ class PushNotifierTest {
             jdbc.update("delete from reactions where user_id = ?", u);
         }
         jdbc.update("delete from reactions where post_id in (select id from posts where couple_id = ?)", coupleId);
+        jdbc.update("delete from comments where post_id in (select id from posts where couple_id = ?)", coupleId);
+        jdbc.update("delete from calendar_memos where couple_id = ?", coupleId);
         jdbc.update("delete from post_images where post_id in (select id from posts where couple_id = ?)", coupleId);
         jdbc.update("delete from posts where couple_id = ?", coupleId);
         for (UUID u : userIds) {
@@ -140,7 +147,7 @@ class PushNotifierTest {
 
     @Test
     void 상대_기록_알림을_끄면_안_간다() {
-        userService.updateSettings(a, new UserSettingsUpdateRequest(null, false, null));
+        userService.updateSettings(a, new UserSettingsUpdateRequest(null, false, null, null, null));
 
         post(b, today());
 
@@ -183,7 +190,7 @@ class PushNotifierTest {
     void 반응_알림을_끄면_안_간다() {
         PostResponse p = post(a, today());
         fake.reset();
-        userService.updateSettings(a, new UserSettingsUpdateRequest(null, null, false));
+        userService.updateSettings(a, new UserSettingsUpdateRequest(null, null, false, null, null));
 
         reactionService.toggle(b, p.id(), EmojiType.HEART);
 
@@ -225,5 +232,94 @@ class PushNotifierTest {
         PostResponse p = post(b, today());
 
         assertThat(postRepository.findById(p.id())).isPresent();
+    }
+
+    @Test
+    void 상대가_내_기록에_댓글을_달면_나에게_간다() {
+        PostResponse p = post(a, today());
+        fake.reset();
+
+        commentService.create(b, p.id(), "비밀 댓글 내용");
+
+        assertThat(fake.sent()).hasSize(1);
+        FakePushSender.Sent sent = fake.sent().get(0);
+        assertThat(sent.token()).isEqualTo(tokenA);
+        assertThat(sent.message().body()).isEqualTo("지호가 내 기록에 댓글을 남겼어요");
+        assertThat(sent.message().body()).doesNotContain("비밀 댓글 내용");
+        assertThat(sent.message().path()).isEqualTo("/posts/" + p.id());
+        assertThat(sent.message().type()).isEqualTo("comment");
+    }
+
+    @Test
+    void 내가_댓글_단_상대_기록에_상대가_댓글을_달면_나에게_간다() {
+        PostResponse p = post(b, today());
+        commentService.create(a, p.id(), "좋다");
+        fake.reset();
+
+        commentService.create(b, p.id(), "고마워");
+
+        assertThat(sentTo(tokenA)).extracting(s -> s.message().body())
+            .containsExactly("지호가 댓글에 답했어요");
+        assertThat(sentTo(tokenB)).isEmpty();
+    }
+
+    @Test
+    void 내가_댓글_안_단_상대_기록에_상대가_댓글을_달면_안_간다() {
+        PostResponse p = post(b, today());
+        fake.reset();
+
+        commentService.create(b, p.id(), "혼잣말");
+
+        assertThat(fake.sent()).isEmpty();
+    }
+
+    @Test
+    void 댓글은_같은_기록에서_3분_안에는_한_번만_간다() {
+        PostResponse p = post(a, today());
+        fake.reset();
+
+        commentService.create(b, p.id(), "하나");
+        commentService.create(b, p.id(), "둘");
+        assertThat(fake.sent()).hasSize(1);
+
+        clock.advance(Duration.ofMinutes(4));
+        commentService.create(b, p.id(), "셋");
+        assertThat(fake.sent()).hasSize(2);
+    }
+
+    @Test
+    void 댓글_알림을_끄면_안_간다() {
+        PostResponse p = post(a, today());
+        fake.reset();
+        userService.updateSettings(a, new UserSettingsUpdateRequest(null, null, null, false, null));
+
+        commentService.create(b, p.id(), "댓글");
+
+        assertThat(fake.sent()).isEmpty();
+    }
+
+    @Test
+    void 상대가_캘린더_메모를_남기면_나에게_간다() {
+        LocalDate day = today().plusDays(5);
+
+        memoService.create(b, new CalendarMemoCreateRequest(day, "비밀 일정", null, null, null));
+
+        assertThat(fake.sent()).hasSize(1);
+        FakePushSender.Sent sent = fake.sent().get(0);
+        assertThat(sent.token()).isEqualTo(tokenA);
+        assertThat(sent.message().body())
+            .isEqualTo("지호가 " + day.getMonthValue() + "월 " + day.getDayOfMonth() + "일에 메모를 남겼어요");
+        assertThat(sent.message().body()).doesNotContain("비밀 일정");
+        assertThat(sent.message().path()).isEqualTo("/calendar?date=" + day);
+        assertThat(sent.message().type()).isEqualTo("calendar_memo");
+    }
+
+    @Test
+    void 캘린더_메모_알림을_끄면_안_간다() {
+        userService.updateSettings(a, new UserSettingsUpdateRequest(null, null, null, null, false));
+
+        memoService.create(b, new CalendarMemoCreateRequest(today(), "일정", null, null, null));
+
+        assertThat(fake.sent()).isEmpty();
     }
 }

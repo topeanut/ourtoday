@@ -93,6 +93,25 @@ class MyPageFlowTest {
     }
 
     @Test
+    void 댓글_캘린더_메모_알림은_기본_켜짐이고_따로_끌_수_있다() throws Exception {
+        mvc.perform(get("/api/v1/users/me/settings").header("Authorization", me))
+            .andExpect(jsonPath("$.notifyComment").value(true))
+            .andExpect(jsonPath("$.notifyCalendarMemo").value(true));
+
+        mvc.perform(patch("/api/v1/users/me/settings").header("Authorization", me)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"notifyComment\":false}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.notifyComment").value(false))
+            .andExpect(jsonPath("$.notifyCalendarMemo").value(true))
+            .andExpect(jsonPath("$.notifyReaction").value(true));
+
+        mvc.perform(patch("/api/v1/users/me/settings").header("Authorization", me)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"notifyCalendarMemo\":false}"))
+            .andExpect(jsonPath("$.notifyComment").value(false))
+            .andExpect(jsonPath("$.notifyCalendarMemo").value(false));
+    }
+
+    @Test
     void notifyReaction_만_보내면_나머지는_그대로() throws Exception {
         mvc.perform(patch("/api/v1/users/me/settings").header("Authorization", me)
                 .contentType(MediaType.APPLICATION_JSON)
