@@ -1,6 +1,7 @@
 package com.ourtoday.api.config;
 
 import com.ourtoday.api.common.guard.OnboardingGuardInterceptor;
+import com.ourtoday.api.common.ratelimit.RateLimitInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
@@ -18,9 +19,12 @@ import static org.springframework.data.web.config.EnableSpringDataWebSupport.Pag
 public class WebMvcConfig implements WebMvcConfigurer {
 
     private final OnboardingGuardInterceptor onboardingGuardInterceptor;
+    private final RateLimitInterceptor rateLimitInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 횟수 제한을 먼저 (온보딩 검사의 DB 조회 전에 막음)
+        registry.addInterceptor(rateLimitInterceptor).addPathPatterns("/api/**");
         registry.addInterceptor(onboardingGuardInterceptor).addPathPatterns("/api/**");
     }
 }

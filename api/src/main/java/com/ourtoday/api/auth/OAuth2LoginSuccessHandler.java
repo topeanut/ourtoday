@@ -1,6 +1,7 @@
 package com.ourtoday.api.auth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ourtoday.api.auth.dto.TokenResponse;
 import com.ourtoday.api.user.User;
 import com.ourtoday.api.user.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +23,7 @@ import java.util.Map;
 public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
     private final UserService userService;
-    private final JwtTokenProvider tokenProvider;
+    private final RefreshTokenService refreshTokenService;
     private final ObjectMapper objectMapper;
     private final OAuth2Properties oauth2Properties;
 
@@ -39,8 +40,9 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         Map<String, Object> attrs = oauth2User.getAttributes();
         userService.syncKakaoProfile(user.getId(), KakaoProfile.imageUrl(attrs),
             KakaoProfile.nickname(attrs, User.NICKNAME_MAX_LENGTH));
-        String accessToken = tokenProvider.generateAccessToken(user.getId());
-        String refreshToken = tokenProvider.generateRefreshToken(user.getId());
+        TokenResponse tokens = refreshTokenService.issue(user.getId());
+        String accessToken = tokens.accessToken();
+        String refreshToken = tokens.refreshToken();
 
         Map<String, String> result = Map.of(
             "accessToken", accessToken,

@@ -73,6 +73,22 @@ export async function logout() {
   } catch {
     // 무시
   }
+  // 서버 로그인 세션 끊기 → 이 리프레시 토큰은 이후 재발급 불가 (최대 1.5초, 실패해도 로그아웃은 진행)
+  const refresh = getRefreshToken();
+  if (refresh) {
+    try {
+      await Promise.race([
+        fetch("/api/v1/auth/logout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken: refresh }),
+        }),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]);
+    } catch {
+      // 무시
+    }
+  }
   clearToken();
   window.location.replace("/login");
 }
