@@ -22,7 +22,9 @@ import org.json.JSONObject
  */
 object PushBridge {
 
-    const val CHANNEL_RECORDS = "records"
+    /** 서버 FcmPushSender.ANDROID_CHANNEL_ID·매니페스트 기본 채널과 같은 값 */
+    const val CHANNEL_RECORDS = "records_v2"
+    private const val LEGACY_CHANNEL_RECORDS = "records"
     /** 알림 탭 → 열 경로 (FCM data.path, 포그라운드 알림 PendingIntent extra 모두 같은 키) */
     const val EXTRA_PATH = "path"
 
@@ -35,16 +37,25 @@ object PushBridge {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /**
+     * 채널 중요도는 만든 뒤 앱이 바꿀 수 없어서, 화면 위 배너(HIGH)를 위해 새 ID 로 만들고 1.1.x 의 옛 채널은 지움.
+     * 사용자가 옛 채널을 꺼 뒀다면 새 채널도 꺼진 채로 만들어 그 선택을 유지
+     */
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_RECORDS) != null) return
+        val legacy = manager.getNotificationChannel(LEGACY_CHANNEL_RECORDS)
+        val importance =
+            if (legacy?.importance == NotificationManager.IMPORTANCE_NONE) NotificationManager.IMPORTANCE_NONE
+            else NotificationManager.IMPORTANCE_HIGH
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_RECORDS,
                 context.getString(R.string.notification_channel_records),
-                NotificationManager.IMPORTANCE_DEFAULT,
+                importance,
             )
         )
+        if (legacy != null) manager.deleteNotificationChannel(LEGACY_CHANNEL_RECORDS)
     }
 
     /** Android 13+ 에서 시스템 권한 요청이 필요한지 */
