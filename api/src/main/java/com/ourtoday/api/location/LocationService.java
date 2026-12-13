@@ -41,6 +41,7 @@ public class LocationService {
     private final LocationDailyRepository dailyRepository;
     private final PreciseRequestRepository preciseRequestRepository;
     private final LocationAccessLogRepository accessLogRepository;
+    private final LocationNoticeService noticeService;
     private final PushDispatcher pushDispatcher;
     private final CoupleService coupleService;
     private final Clock clock;
@@ -112,7 +113,7 @@ public class LocationService {
         boolean preciseActive = hasActivePreciseRequest(partnerId);
         return pointRepository.findTopByUserIdOrderByCapturedAtDesc(partnerId)
             .map(p -> {
-                recordProvision(userId, partnerId, AccessKind.COARSE);
+                recordProvision(userId, partnerId, AccessKind.COARSE, ProvisionLabel.APPROX);
                 return new PartnerLocationResponse(true, new LatLng(p.getLat(), p.getLng()),
                     p.getCapturedAt(), preciseActive);
             })
@@ -142,22 +143,23 @@ public class LocationService {
             });
         // 경로가 실제로 나간 경우만 제공 사실로 기록
         if (!track.path().isEmpty()) {
-            recordProvision(userId, partnerId, AccessKind.COARSE);
+            recordProvision(userId, partnerId, AccessKind.COARSE, ProvisionLabel.TRACK);
         }
         return track;
     }
 
     /**
      * 위치 제공 사실(확인자료) 기록. 같은 viewer→target·kind 가 10분 안에 이미 있으면 건너뛰고 false.
-     * 새로 기록했으면 true (제공 통보 훅용)
+     * 새로 기록했으면 true 이고 target 에게 제공 사실을 통보한다 (모아 받기면 통보 생략)
      */
-    boolean recordProvision(UUID viewerId, UUID targetId, AccessKind kind) {
+    boolean recordProvision(UUID viewerId, UUID targetId, AccessKind kind, ProvisionLabel label) {
         Instant now = clock.instant();
         if (accessLogRepository.existsByViewerIdAndTargetIdAndKindAndStartedAtAfter(
             viewerId, targetId, kind, now.minus(PROVISION_DEDUP))) {
             return false;
         }
         accessLogRepository.save(LocationAccessLog.of(viewerId, targetId, kind, now));
+        noticeService.notifyProvision(viewerId, targetId, label);
         return true;
     }
 
@@ -176,6 +178,7 @@ public class LocationService {
             active.forEach(r -> r.expireAt(expiresAt));
         }
         accessLogRepository.save(LocationAccessLog.of(userId, partnerId, AccessKind.PRECISE, now));
+        noticeService.notifyProvision(userId, partnerId, ProvisionLabel.PRECISE);
         pushDispatcher.sendDataToUsers(List.of(partnerId),
             new DataPush("location_precise_on", Map.of("expiresAt", expiresAt.toString())));
     }

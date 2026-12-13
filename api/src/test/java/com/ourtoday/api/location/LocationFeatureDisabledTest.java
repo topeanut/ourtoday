@@ -50,6 +50,7 @@ class LocationFeatureDisabledTest {
         mvc.perform(get("/api/v1/location/partner").header("Authorization", me)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/location/track").param("date", "2026-11-20").header("Authorization", me))
             .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/location/notices").header("Authorization", me)).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/v1/location/precise").header("Authorization", me)).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/location/points").header("Authorization", me)
