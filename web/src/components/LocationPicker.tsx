@@ -1,9 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MapPin, CloseIcon } from "./Icons";
+import { MapPin, CloseIcon, SearchIcon } from "./Icons";
 import { Pressable } from "./ui";
-import { loadKakaoMap, type PickedLocation, type KakaoMapInstance, type KakaoMarkerInstance, type KakaoMaps } from "@/lib/kakaoMap";
+import {
+  loadKakaoMap,
+  type PickedLocation,
+  type KakaoMapInstance,
+  type KakaoMarkerInstance,
+  type KakaoMaps,
+  type KakaoPlaceResult,
+} from "@/lib/kakaoMap";
 
 export type { PickedLocation };
 
@@ -14,6 +21,8 @@ interface Props {
 
 /** 서울시청 */
 const DEFAULT_CENTER = { lat: 37.5665, lng: 126.978 };
+/** 검색 결과는 몇 개만 보여 줌 (목록이 길면 지도가 화면 밖으로 밀려남) */
+const SEARCH_SIZE = 5;
 
 export function LocationPicker({ value, onChange }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -25,6 +34,11 @@ export function LocationPicker({ value, onChange }: Props) {
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<KakaoPlaceResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  /** 늦게 도착한 이전 검색 응답이 새 결과를 덮지 않도록 */
+  const searchSeq = useRef(0);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -63,6 +77,7 @@ export function LocationPicker({ value, onChange }: Props) {
         maps.event.addListener(map, "click", (e) => {
           marker.setPosition(e.latLng);
           marker.setMap(map);
+          setResults(null);
           pick(e.latLng.getLat(), e.latLng.getLng());
         });
         maps.event.addListener(marker, "dragend", () => {
@@ -94,8 +109,49 @@ export function LocationPicker({ value, onChange }: Props) {
     map.setCenter(pos);
   }, [value, ready]);
 
+  /** 지금 보고 있는 지도 중심을 기준으로 장소 검색 */
+  const search = () => {
+    const keyword = query.trim();
+    const maps = mapsRef.current;
+    const map = mapRef.current;
+    if (!keyword || !maps || !map) return;
+    setNotice(null);
+    setSearching(true);
+    const seq = ++searchSeq.current;
+    const done = (list: KakaoPlaceResult[], message: string | null) => {
+      if (seq !== searchSeq.current) return;
+      setSearching(false);
+      setResults(list);
+      setNotice(message);
+    };
+    try {
+      new maps.services.Places().keywordSearch(
+        keyword,
+        (data, status) => {
+          if (status === maps.services.Status.OK) return done(data.slice(0, SEARCH_SIZE), null);
+          if (status === maps.services.Status.ZERO_RESULT) return done([], "검색 결과가 없어요. 다른 이름으로 찾아보세요");
+          done([], "검색하지 못했어요. 잠시 후 다시 시도해 주세요");
+        },
+        { location: map.getCenter(), size: SEARCH_SIZE },
+      );
+    } catch {
+      done([], "검색하지 못했어요. 잠시 후 다시 시도해 주세요");
+    }
+  };
+
+  /** 검색 결과 선택: 주소 변환 없이 장소 이름을 그대로 씀 */
+  const choose = (place: KakaoPlaceResult) => {
+    const lat = Number(place.y);
+    const lng = Number(place.x);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    setResults(null);
+    setNotice(null);
+    onChangeRef.current({ lat, lng, placeName: place.place_name });
+  };
+
   const useCurrent = () => {
     setNotice(null);
+    setResults(null);
     if (!navigator.geolocation) {
       setNotice("현재 위치를 쓸 수 없어요. 지도를 눌러 직접 선택해 주세요");
       return;
@@ -116,6 +172,52 @@ export function LocationPicker({ value, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
+      {/* 글쓰기 form 안에 있으므로 form 을 중첩하지 않고 엔터를 직접 처리 (엔터가 기록 저장으로 이어지지 않게) */}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sub" />
+          <input
+            type="search"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!e.target.value.trim()) setResults(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              search();
+            }}
+            placeholder="장소 이름이나 주소로 찾기"
+            aria-label="장소 검색"
+            className="h-10 w-full rounded-full border border-line bg-white pl-9 pr-3 text-sm outline-none transition placeholder:text-sub focus:border-brand focus:ring-4 focus:ring-brand/15"
+          />
+        </div>
+        <Pressable
+          onClick={search}
+          disabled={!ready || searching || !query.trim()}
+          className="flex h-10 shrink-0 items-center rounded-full bg-brand-soft px-4 text-sm font-medium text-brand-strong active:bg-brand-soft/70 disabled:opacity-50"
+        >
+          {searching ? "찾는 중..." : "검색"}
+        </Pressable>
+      </div>
+      {results && results.length > 0 && (
+        <ul className="overflow-hidden rounded-2xl border border-line bg-white" aria-label="검색 결과">
+          {results.map((place) => (
+            <li key={place.id} className="border-b border-line last:border-b-0">
+              <Pressable
+                press="dim"
+                onClick={() => choose(place)}
+                className="flex w-full flex-col items-start px-4 py-2.5 text-left hover:bg-black/5"
+              >
+                <span className="text-sm font-medium">{place.place_name}</span>
+                <span className="text-xs text-sub">{place.road_address_name || place.address_name}</span>
+              </Pressable>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex items-center gap-2">
         <Pressable
           onClick={useCurrent}
@@ -141,7 +243,7 @@ export function LocationPicker({ value, onChange }: Props) {
       </div>
       <div ref={boxRef} className="h-56 w-full overflow-hidden rounded-2xl bg-black/5" />
       {value && <p className="text-sm font-medium">{value.placeName}</p>}
-      {!value && !notice && <p className="text-xs text-sub">지도를 눌러 위치를 선택하세요</p>}
+      {!value && !notice && <p className="text-xs text-sub">장소를 검색하거나 지도를 눌러 선택하세요</p>}
       {notice && <p className="text-xs text-sub">{notice}</p>}
     </div>
   );

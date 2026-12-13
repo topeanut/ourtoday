@@ -1,5 +1,5 @@
 /**
- * 카카오맵 JS SDK 로더 (services 라이브러리 포함 — 좌표 → 주소 변환용)
+ * 카카오맵 JS SDK 로더 (services 라이브러리 포함 — 좌표 → 주소 변환, 장소 검색용)
  * 키는 kakao.ts 와 같은 JavaScript 키(공개용, 카카오 콘솔에 등록한 도메인에서만 동작). 카카오맵 사용 설정 필요
  */
 
@@ -18,6 +18,7 @@ export interface KakaoLatLng {
 }
 export interface KakaoMapInstance {
   setCenter(latlng: KakaoLatLng): void;
+  getCenter(): KakaoLatLng;
   relayout(): void;
   setBounds(bounds: KakaoLatLngBounds): void;
 }
@@ -41,6 +42,15 @@ export interface KakaoMouseEvent {
 export interface KakaoAddressResult {
   address: { address_name: string } | null;
   road_address: { address_name: string; building_name?: string } | null;
+}
+/** 장소 검색 결과. 좌표는 문자열이고 x = 경도, y = 위도 */
+export interface KakaoPlaceResult {
+  id: string;
+  place_name: string;
+  address_name: string;
+  road_address_name: string;
+  x: string;
+  y: string;
 }
 export interface KakaoMaps {
   load(cb: () => void): void;
@@ -73,7 +83,14 @@ export interface KakaoMaps {
         cb: (result: KakaoAddressResult[], status: string) => void,
       ): void;
     };
-    Status: { OK: string };
+    Places: new () => {
+      keywordSearch(
+        keyword: string,
+        cb: (result: KakaoPlaceResult[], status: string) => void,
+        options?: { location?: KakaoLatLng; size?: number },
+      ): void;
+    };
+    Status: { OK: string; ZERO_RESULT: string; ERROR: string };
   };
 }
 
