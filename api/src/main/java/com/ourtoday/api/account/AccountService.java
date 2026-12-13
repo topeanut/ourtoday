@@ -1,5 +1,6 @@
 package com.ourtoday.api.account;
 
+import com.ourtoday.api.auth.RefreshTokenService;
 import com.ourtoday.api.auth.apple.AppleAuthClient;
 import com.ourtoday.api.calendar.CalendarMemoRepository;
 import com.ourtoday.api.comment.CommentRepository;
@@ -38,6 +39,7 @@ public class AccountService {
     private final AppleAuthClient appleAuthClient;
     private final PushTokenService pushTokenService;
     private final LocationService locationService;
+    private final RefreshTokenService refreshTokenService;
 
     /**
      * 커플은 해제(상대는 커플 없음 상태), 내가 쓴 글·사진·반응·댓글·메모와 계정 삭제.
@@ -54,6 +56,7 @@ public class AccountService {
         calendarMemoRepository.deleteByAuthorId(userId);
         pushTokenService.deleteAllOf(userId);
         userSettingsRepository.findById(userId).ifPresent(userSettingsRepository::delete);
+        refreshTokenService.revokeAll(userId); // 다른 기기에 남은 로그인도 끊음
         userRepository.deleteById(userId);
         // 내보내기 zip 에는 상대 기록도 들어 있어서 탈퇴 시 함께 삭제
         imageService.deletePrefixAfterCommit("exports/" + userId + "/");

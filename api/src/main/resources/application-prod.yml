@@ -28,6 +28,13 @@ app:
   jwt:
     secret: ${JWT_SECRET}
 
+# 운영에서는 API 문서(Swagger) 비공개 — 공격자에게 전체 API 목록을 주지 않음. 로컬에서는 그대로 열림
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 server:
   # Nginx 리버스 프록시 뒤에서 {baseUrl} 이 https/도메인으로 잡히도록
   forward-headers-strategy: framework

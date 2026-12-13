@@ -1,0 +1,13 @@
+# Vercel → 서버 구간 HTTPS (Let's Encrypt 인증서 자동 발급·갱신)
+# API_HOST 는 서버 .env 에만 둠: 공인 IP 의 점을 대시로 바꾼 sslip.io 이름 (예: 1-2-3-4.sslip.io)
+{
+	servers {
+		# Vercel 이 넘긴 X-Forwarded-For(실제 사용자 IP)를 그대로 Spring 에 전달 — 8080 직결 시절과 같은 동작.
+		# 이게 없으면 모든 요청이 Vercel IP 로 보여 IP 기준 횟수 제한이 사용자끼리 공유됨
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+
+{$API_HOST} {
+	reverse_proxy api:8080
+}

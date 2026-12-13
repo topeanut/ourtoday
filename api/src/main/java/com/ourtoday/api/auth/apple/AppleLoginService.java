@@ -1,6 +1,6 @@
 package com.ourtoday.api.auth.apple;
 
-import com.ourtoday.api.auth.JwtTokenProvider;
+import com.ourtoday.api.auth.RefreshTokenService;
 import com.ourtoday.api.auth.dto.AppleLoginRequest;
 import com.ourtoday.api.auth.dto.TokenResponse;
 import com.ourtoday.api.common.error.BusinessException;
@@ -23,7 +23,7 @@ public class AppleLoginService {
     private final AppleIdentityVerifier verifier;
     private final AppleAuthClient appleAuthClient;
     private final UserService userService;
-    private final JwtTokenProvider tokenProvider;
+    private final RefreshTokenService refreshTokenService;
 
     public TokenResponse login(AppleLoginRequest request) {
         AppleIdentity identity;
@@ -35,6 +35,6 @@ public class AppleLoginService {
         }
         String refreshToken = appleAuthClient.exchangeCode(request.authorizationCode(), identity.clientId());
         User user = userService.findOrCreateByApple(identity.subject(), refreshToken, identity.clientId());
-        return new TokenResponse(tokenProvider.generateAccessToken(user.getId()), tokenProvider.generateRefreshToken(user.getId()));
+        return refreshTokenService.issue(user.getId());
     }
 }

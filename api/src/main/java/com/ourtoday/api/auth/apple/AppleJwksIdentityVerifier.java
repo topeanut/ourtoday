@@ -32,6 +32,8 @@ public class AppleJwksIdentityVerifier implements AppleIdentityVerifier {
     static final String ISSUER = "https://appleid.apple.com";
     private static final String JWKS_URL = "https://appleid.apple.com/auth/keys";
     private static final Duration CACHE_TTL = Duration.ofHours(1);
+    /** 모르는 kid 로 다시 받기는 이 간격에 한 번만 (가짜 kid 토큰으로 Apple 요청을 반복시키는 과부하 방지) */
+    private static final Duration MIN_REFETCH_INTERVAL = Duration.ofMinutes(1);
 
     private final AppleProperties properties;
     private final Clock clock;
@@ -68,7 +70,7 @@ public class AppleJwksIdentityVerifier implements AppleIdentityVerifier {
     private Key findKey(String kid) {
         if (kid == null) throw new IllegalArgumentException("kid 없음");
         Key key = cachedKeys().get(kid);
-        if (key == null) {
+        if (key == null && fetchedAt.plus(MIN_REFETCH_INTERVAL).isBefore(clock.instant())) {
             key = refresh().get(kid);
         }
         if (key == null) throw new IllegalArgumentException("모르는 kid: " + kid);

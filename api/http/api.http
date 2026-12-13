@@ -215,6 +215,12 @@ Content-Type: application/json
 
 { "refreshToken": "여기에_refreshToken" }
 
+### 로그아웃 (이 리프레시 토큰의 세션 끊기 → 이후 재발급 401, 항상 204)
+POST {{host}}/api/v1/auth/logout
+Content-Type: application/json
+
+{ "refreshToken": "여기에_refreshToken" }
+
 ### ===== 위치 =====
 
 ### 위치 포인트 배치 업로드 (현재 공유 OFF 면 403, 캡처 시각이 OFF 구간인 점은 조용히 버림)

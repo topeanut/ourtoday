@@ -48,7 +48,29 @@ services:
       # 서비스 계정 JSON 의 base64. 비우면 푸시만 비활성 (서버는 정상 기동)
       FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
     ports:
+      # TLS 전환(DEPLOY.md "서버 구간 HTTPS") 끝나면 "127.0.0.1:8080:8080" 으로 바꿔 외부 직결을 완전히 막음
       - "8080:8080"
+
+  # Vercel → 서버 구간 암호화. API_HOST(.env) 로 인증서 자동 발급. 메모리 ~20MB
+  caddy:
+    image: caddy:2-alpine
+    container_name: ourtoday-caddy
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      # 비어 있으면 localhost(자체 인증서)로만 떠서 무해 — compose 전체(자동 배포 포함)가 실패하지 않게 기본값 둠
+      API_HOST: ${API_HOST:-localhost}
+    ports:
+      - "80:80"     # 인증서 발급(HTTP-01) + https 리다이렉트
+      - "443:443"
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 64m
 
 volumes:
   ourtoday_pgdata:
+  caddy_data:      # 인증서 보관 (지우면 재발급 → Let's Encrypt 발급 횟수 제한 주의)
+  caddy_config:

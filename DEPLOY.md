@@ -1,7 +1,7 @@
 # 배포 가이드 (Oracle Cloud 상시 무료 + Vercel 프록시)
 
 > 2026-10-25 AWS → Oracle Cloud 이관. 비용 0원 구성.
-> `https://ourtoday.vercel.app` (Vercel, HTTPS) → Oracle VM `:8080` (Spring + Postgres, Docker Compose)
+> `https://ourtoday.vercel.app` (Vercel, HTTPS) → Oracle VM Caddy `:443` (HTTPS, 2026-12 전환) → Spring `:8080` (Spring + Postgres, Docker Compose)
 
 ## 현재 인프라
 
@@ -10,7 +10,7 @@
 | Oracle 계정 | 개인 테넌시 / 홈 리전 Japan Central (Osaka, `ap-osaka-1`) — 계정 정보는 `DEPLOY.private.md`(git 제외) |
 | VM | `ourtoday-api` / VM.Standard.E2.1.Micro (AMD, 1GB + swap 2GB) / Ubuntu 24.04 / 부트 50GB |
 | 공인 IP | `$SERVER_IP` — 실제 값은 `DEPLOY.private.md` (임시 공인 IP — 인스턴스 종료 시 바뀜, 재부팅은 유지) |
-| 네트워크 | `ourtoday-vcn` / `ourtoday-subnet` / 기본 보안 목록: 22 = 개발자 IP /32, 8080 = 전체 |
+| 네트워크 | `ourtoday-vcn` / `ourtoday-subnet` / 기본 보안 목록: 22 = 개발자 IP /32, 80·443 = 전체 (8080 은 HTTPS 전환 후 닫음) |
 | SSH | `ssh -i ~/.ssh/ourtoday-key ubuntu@$SERVER_IP` |
 | 앱 경로 | `/home/ubuntu/ourtoday` (`.env` 는 서버에만) |
 | GitHub | `topeanut/ourtoday` (2026-11-22 조직 저장소 `BuildUp2026/build-up-be` 에서 이관), 이미지 `ghcr.io/topeanut/ourtoday-api` |
@@ -75,10 +75,32 @@ oci network security-list update --security-list-id $SL --force --ingress-securi
 | 포트 | 용도 |
 |---|---|
 | 22 | SSH (개발자 IP 만) |
-| 8080 | 운영 API (Vercel 이 프록시) |
+| 80, 443 | Caddy — 운영 API HTTPS (Vercel 이 프록시). 80 은 인증서 발급용 |
+| 8080 | 예전 평문 운영 API — **HTTPS 전환 후 삭제** (아래 "서버 구간 HTTPS") |
 | 8090 | 같은 서버의 다른 프로젝트 `landings-api` — **빠뜨리면 그 서비스가 끊김** |
 | ICMP 3/4 | 경로 MTU 탐색 (지우지 말 것) |
 | 8081 | 개발 서버 (`dev.sh up`) — 외부에서 쓸 때만 추가 |
+
+## 서버 구간 HTTPS (Caddy + sslip.io) — 2026-12 보안 점검
+
+예전엔 Vercel → 서버가 `http://IP:8080` 평문이라 토큰·기록·위치가 암호화 없이 인터넷을 지났고, 8080 이 전체 공개라 누구나 API 에 직결할 수 있었음.
+도메인이 없어서 `sslip.io`(IP 를 이름으로 바꿔 주는 무료 DNS: `1-2-3-4.sslip.io` → `1.2.3.4`) + Caddy 의 Let's Encrypt 자동 인증서로 해결.
+설정 파일: `ops/Caddyfile`, `docker-compose.prod.yml` 의 `caddy` 서비스. **순서대로 하면 끊김 없음** (8080 은 마지막에 닫음).
+
+1. (서버) 80·443 을 이미 쓰는 프로그램이 없는지 확인 — 같은 서버의 `landings-api` 등: `sudo ss -ltnp | grep -E ':(80|443) '` → 결과가 없어야 함
+2. (Oracle **Cloud Shell**) 보안 목록에 80·443 수신 규칙 추가 — 위 "SSH 가 타임아웃 나면" 의 `update --force` 목록에 아래 두 줄을 더해서 실행 (기존 규칙 유지):
+   `{"source":"0.0.0.0/0","protocol":"6","tcpOptions":{"destinationPortRange":{"min":80,"max":80}}},`
+   `{"source":"0.0.0.0/0","protocol":"6","tcpOptions":{"destinationPortRange":{"min":443,"max":443}}}`
+3. (서버) `~/ourtoday/.env` 에 `API_HOST=<공인IP의 점을 대시로>.sslip.io` 추가
+4. (맥) compose·Caddyfile 복사 후 기동: `rsync -az -e "ssh -i ~/.ssh/ourtoday-key" docker-compose.prod.yml docker-compose.image.yml ubuntu@$SERVER_IP:~/ourtoday/` 와 `rsync -az -e "ssh -i ~/.ssh/ourtoday-key" ops/Caddyfile ubuntu@$SERVER_IP:~/ourtoday/ops/` → 서버에서 `cd ~/ourtoday && docker compose up -d caddy`
+5. (맥) 확인: `curl -s https://<API_HOST>/api/v1/health` 가 200 — 처음 몇십 초는 인증서 발급 중. 실패하면 `docker logs ourtoday-caddy`
+6. (Vercel) 환경변수 `BACKEND_ORIGIN` 을 `https://<API_HOST>` 로 바꾸고 재배포 → `curl https://ourtoday.vercel.app/api/v1/health` 200, 앱 로그인·글쓰기 확인
+7. (Oracle Cloud Shell) 보안 목록에서 **8080 규칙 삭제** (`update --force` 목록에서 8080 줄 빼고 실행) → 외부에서 `curl -m 5 http://<IP>:8080/api/v1/health` 가 타임아웃이어야 함
+8. (선택, 이중 잠금) `docker-compose.prod.yml` api `ports` 를 `"127.0.0.1:8080:8080"` 으로 바꿔 복사 후 `docker compose up -d api`
+
+- 인증서는 `caddy_data` 볼륨에 보관·자동 갱신. 볼륨을 지우면 재발급 (Let's Encrypt 주간 발급 한도 주의)
+- 공인 IP 가 바뀌면(인스턴스 재생성) `API_HOST` 와 Vercel `BACKEND_ORIGIN` 둘 다 갱신
+- Caddy 는 Vercel 이 넘긴 `X-Forwarded-For` 를 그대로 전달(`trusted_proxies`) — API 의 IP 기준 횟수 제한이 실제 사용자 IP 로 동작하게
 
 ## 프론트엔드 (Next.js, `web/`) — 2026-10-26~
 
@@ -177,7 +199,7 @@ gunzip -c <백업파일> | ssh -i ~/.ssh/ourtoday-key ubuntu@$SERVER_IP \
 - 서버 환경변수 `FIREBASE_SERVICE_ACCOUNT` = 서비스 계정 JSON 의 **base64**. 발급: Firebase 콘솔 › 프로젝트 설정 › 서비스 계정 › 새 비공개 키. 비어 있으면 푸시 비활성(Noop sender, 서버는 정상 기동).
 - 설정 순서 (값은 사용자가 서버에서 직접 입력, 저장소에 커밋 금지):
   1. `docker-compose.prod.yml` 의 api `environment:` 에 `FIREBASE_SERVICE_ACCOUNT` 가 들어 있어야 컨테이너가 값을 받음. 자동 배포는 이미지만 바꾸므로 **이 compose 파일을 서버로 직접 복사**:
-     `rsync -az -e "ssh -i ~/.ssh/ourtoday-key" docker-compose.prod.yml docker-compose.image.yml ubuntu@129.225.158.235:~/ourtoday/`
+     `rsync -az -e "ssh -i ~/.ssh/ourtoday-key" docker-compose.prod.yml docker-compose.image.yml ubuntu@$SERVER_IP:~/ourtoday/`
   2. Oracle VM 의 `~/ourtoday/.env` 에 `FIREBASE_SERVICE_ACCOUNT=<base64>` 추가
   3. `cd ~/ourtoday && docker compose up -d` 로 재기동 (서버는 `.env` 의 COMPOSE_FILE 사용)
   4. 확인: `docker logs ourtoday-api 2>&1 | grep -E "푸시 발송 비활성"` 결과가 **없어야** 함. `미설정 → 푸시 발송 비활성` 이 보이면 compose/.env 가 컨테이너에 안 들어간 것, `읽지 못함(...) → 푸시 발송 비활성` 이면 base64·JSON 값이 깨진 것 (둘 다 서버는 정상 기동하고 푸시만 꺼짐)

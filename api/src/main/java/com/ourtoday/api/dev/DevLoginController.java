@@ -1,6 +1,6 @@
 package com.ourtoday.api.dev;
 
-import com.ourtoday.api.auth.JwtTokenProvider;
+import com.ourtoday.api.auth.RefreshTokenService;
 import com.ourtoday.api.auth.dto.TokenResponse;
 import com.ourtoday.api.dev.dto.DevLoginRequest;
 import com.ourtoday.api.user.User;
@@ -26,13 +26,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class DevLoginController {
 
     private final UserService userService;
-    private final JwtTokenProvider tokenProvider;
+    private final RefreshTokenService refreshTokenService;
 
     @Operation(summary = "임시 로그인", description = "이름별로 계정을 만들거나 재사용. 이후 흐름(프로필·커플 연결)은 실제와 같음")
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody DevLoginRequest request) {
         User user = userService.findOrCreateByKakaoId("dev:" + request.name());
-        return new TokenResponse(tokenProvider.generateAccessToken(user.getId()),
-            tokenProvider.generateRefreshToken(user.getId()));
+        return refreshTokenService.issue(user.getId());
     }
 }
