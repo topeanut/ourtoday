@@ -19,6 +19,8 @@ export interface Sharing {
 export interface SharingOptions {
   /** 켤 때 필수: 위치기반서비스 약관 동의 */
   termsAgreed?: boolean;
+  /** 켤 때 필수: 만 14세 이상 확인 */
+  ageConfirmed?: boolean;
   /** 제공 내역을 30일 단위로 모아서 통보받기 */
   batchNotice?: boolean;
 }
@@ -40,7 +42,7 @@ export const getSharing = () => api<Sharing>("/location/sharing");
 export async function setSharing(enabled: boolean, opts?: SharingOptions) {
   const res = await api<Sharing>("/location/sharing", {
     method: "PUT",
-    body: { enabled, termsAgreed: opts?.termsAgreed, batchNotice: opts?.batchNotice },
+    body: { enabled, termsAgreed: opts?.termsAgreed, ageConfirmed: opts?.ageConfirmed, batchNotice: opts?.batchNotice },
   });
   // 서버 반영 성공 후 네이티브에 공유 on/off 알림 (실패해도 토글은 성공 처리)
   if (isApp()) {
@@ -73,7 +75,7 @@ export async function withdrawConsent() {
 }
 
 export interface LocationNotice {
-  id: number;
+  id: string;
   message: string;
   periodFrom: string | null;
   periodTo: string | null;
