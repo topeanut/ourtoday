@@ -6,12 +6,13 @@ import { api, errorMessage, fetcher } from "@/lib/api";
 import { clearToken, logout } from "@/lib/auth";
 import { formatDay, todayKst } from "@/lib/date";
 import { uploadProfileImage } from "@/lib/image";
-import { getSharing, setSharing, type Sharing } from "@/lib/location";
+import { getSharing, setSharing, withdrawConsent, type Sharing } from "@/lib/location";
 import { LOCATION_SHARING_ENABLED } from "@/lib/features";
 import { isApp, openExternal } from "@/lib/native";
 import { getPushState, openNotificationSettings, requestPushPermission, type PushState } from "@/lib/push";
 import type { CoupleStats, MemberStats, Settings, User } from "@/lib/types";
 import { PageHeader } from "@/components/AppShell";
+import { LocationConsentSheet } from "@/components/LocationConsentSheet";
 import { CameraIcon, ChevronRight } from "@/components/Icons";
 import { ProfilePhotoPicker } from "@/components/ProfilePhotoPicker";
 import { useSession } from "@/components/Session";
@@ -29,7 +30,8 @@ export default function MyPage() {
   const [editName, setEditName] = useState(false);
   const [editPhoto, setEditPhoto] = useState(false);
   const [editDate, setEditDate] = useState(false);
-  const [confirm, setConfirm] = useState<"break" | "withdraw" | null>(null);
+  const [confirm, setConfirm] = useState<"break" | "withdraw" | "locWithdraw" | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [push, setPush] = useState<PushState | null>(null);
 
@@ -60,15 +62,42 @@ export default function MyPage() {
     }
   };
 
-  const toggleSharing = async (enabled: boolean) => {
+  const toggleSharing = async (enabled: boolean, opts?: { termsAgreed: true; batchNotice: boolean }) => {
     const prev: Sharing = sharing.data ?? { mine: false, partner: false };
     sharing.mutate({ ...prev, mine: enabled }, { revalidate: false });
     try {
-      const next = await setSharing(enabled);
+      const next = await setSharing(enabled, opts);
       sharing.mutate(next, { revalidate: false });
     } catch (e) {
       sharing.mutate(prev, { revalidate: false });
       toast(errorMessage(e));
+    }
+  };
+
+  /** 켤 때는 동의 시트를 먼저 보여 주고, 끌 때는 바로 처리 */
+  const onToggleSharing = (v: boolean) => {
+    if (v) setConsentOpen(true);
+    else void toggleSharing(false);
+  };
+
+  const confirmConsent = async (opts: { termsAgreed: true; batchNotice: boolean }) => {
+    setBusy(true);
+    await toggleSharing(true, opts);
+    setBusy(false);
+    setConsentOpen(false);
+  };
+
+  const withdrawLocation = async () => {
+    setBusy(true);
+    try {
+      await withdrawConsent();
+      await sharing.mutate();
+      setConfirm(null);
+      toast("위치 기록을 모두 삭제했어요");
+    } catch (e) {
+      toast(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -215,8 +244,11 @@ export default function MyPage() {
                   상대도 켜야 서로 위치를 볼 수 있어요{sharing.data?.partner ? " · 상대는 켜 둔 상태예요" : ""}
                 </span>
               </span>
-              <Toggle label="위치 공유" checked={sharing.data?.mine ?? false} onChange={toggleSharing} />
+              <Toggle label="위치 공유" checked={sharing.data?.mine ?? false} onChange={onToggleSharing} />
             </label>
+            <button type="button" className="py-2 text-sm text-sub underline" onClick={() => setConfirm("locWithdraw")}>
+              위치 동의 철회
+            </button>
           </Card>
         )}
 
@@ -244,6 +276,17 @@ export default function MyPage() {
           refresh();
           stats.mutate();
         }}
+      />
+      <LocationConsentSheet open={consentOpen} loading={busy} onClose={() => setConsentOpen(false)} onConfirm={(o) => void confirmConsent(o)} />
+      <Confirm
+        open={confirm === "locWithdraw"}
+        title="위치 동의를 철회할까요?"
+        desc="내 위치 기록(지난 경로·제공 기록)이 모두 삭제돼요. 되돌릴 수 없어요."
+        confirmText="철회"
+        danger
+        loading={busy}
+        onConfirm={() => void withdrawLocation()}
+        onClose={() => setConfirm(null)}
       />
       <Confirm
         open={confirm === "break"}
