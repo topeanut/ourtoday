@@ -32,6 +32,7 @@ export default function MyPage() {
   const [editDate, setEditDate] = useState(false);
   const [confirm, setConfirm] = useState<"break" | "withdraw" | "locWithdraw" | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [consentBusy, setConsentBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [push, setPush] = useState<PushState | null>(null);
 
@@ -62,15 +63,17 @@ export default function MyPage() {
     }
   };
 
-  const toggleSharing = async (enabled: boolean, opts?: { termsAgreed: true; batchNotice: boolean }) => {
+  const toggleSharing = async (enabled: boolean, opts?: { termsAgreed: true; batchNotice: boolean }): Promise<boolean> => {
     const prev: Sharing = sharing.data ?? { mine: false, partner: false };
     sharing.mutate({ ...prev, mine: enabled }, { revalidate: false });
     try {
       const next = await setSharing(enabled, opts);
       sharing.mutate(next, { revalidate: false });
+      return true;
     } catch (e) {
       sharing.mutate(prev, { revalidate: false });
       toast(errorMessage(e));
+      return false;
     }
   };
 
@@ -81,10 +84,10 @@ export default function MyPage() {
   };
 
   const confirmConsent = async (opts: { termsAgreed: true; batchNotice: boolean }) => {
-    setBusy(true);
-    await toggleSharing(true, opts);
-    setBusy(false);
-    setConsentOpen(false);
+    setConsentBusy(true);
+    const ok = await toggleSharing(true, opts);
+    setConsentBusy(false);
+    if (ok) setConsentOpen(false);
   };
 
   const withdrawLocation = async () => {
@@ -246,7 +249,7 @@ export default function MyPage() {
               </span>
               <Toggle label="위치 공유" checked={sharing.data?.mine ?? false} onChange={onToggleSharing} />
             </label>
-            <button type="button" className="py-2 text-sm text-sub underline" onClick={() => setConfirm("locWithdraw")}>
+            <button type="button" className="min-h-11 text-sm text-sub underline" onClick={() => setConfirm("locWithdraw")}>
               위치 동의 철회
             </button>
           </Card>
@@ -277,11 +280,11 @@ export default function MyPage() {
           stats.mutate();
         }}
       />
-      <LocationConsentSheet open={consentOpen} loading={busy} onClose={() => setConsentOpen(false)} onConfirm={(o) => void confirmConsent(o)} />
+      <LocationConsentSheet open={consentOpen} loading={consentBusy} onClose={() => setConsentOpen(false)} onConfirm={(o) => void confirmConsent(o)} />
       <Confirm
         open={confirm === "locWithdraw"}
         title="위치 동의를 철회할까요?"
-        desc="내 위치 기록(지난 경로·제공 기록)이 모두 삭제돼요. 되돌릴 수 없어요."
+        desc="위치 공유가 꺼지고, 내 위치 기록(지난 경로·제공 기록)이 모두 삭제돼요. 되돌릴 수 없어요."
         confirmText="철회"
         danger
         loading={busy}

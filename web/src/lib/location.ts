@@ -60,7 +60,17 @@ export async function setSharing(enabled: boolean, opts?: SharingOptions) {
 }
 
 /** 위치 동의 철회: 내 위치 기록(원본·경로·제공 확인자료)을 모두 삭제 */
-export const withdrawConsent = () => api<void>("/location/consent", { method: "DELETE" });
+export async function withdrawConsent() {
+  await api<void>("/location/consent", { method: "DELETE" });
+  // 철회하면 서버가 공유를 끄므로 앱의 위치 수집도 중지
+  if (isApp()) {
+    try {
+      postNative({ type: "locationShare", enabled: false });
+    } catch {
+      // 브리지 오류 무시
+    }
+  }
+}
 
 export const getPartner = () => api<PartnerLocation>("/location/partner");
 

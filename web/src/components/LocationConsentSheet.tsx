@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LocationTermsBody } from "@/components/LocationTermsBody";
 import { CheckIcon } from "@/components/Icons";
 import { Button, Pressable, Sheet, SheetActions } from "@/components/ui";
 import { isApp } from "@/lib/native";
@@ -39,6 +40,7 @@ export function LocationConsentSheet({
   const [terms, setTerms] = useState(false);
   const [adult, setAdult] = useState(false);
   const [batch, setBatch] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
   const [push, setPush] = useState<PushState | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
 
@@ -47,6 +49,7 @@ export function LocationConsentSheet({
     setTerms(false);
     setAdult(false);
     setBatch(false);
+    setShowTerms(false);
     if (isApp()) void getPushState().then(setPush);
   }, [open]);
 
@@ -60,15 +63,25 @@ export function LocationConsentSheet({
   const needPush = push !== null && push.supported && push.permission !== "granted";
 
   return (
-    <Sheet open={open} onClose={onClose} title="위치 공유 켜기">
+    <Sheet open={open} onClose={() => !loading && onClose()} title="위치 공유 켜기">
       <ul className="space-y-1.5 text-[14px] leading-relaxed text-sub">
         <li>연결된 상대에게만 보여요. 둘 다 켜야 서로 볼 수 있어요.</li>
         <li>대략 위치, 상대가 요청하면 3분간 정확한 위치, 하루 경로가 공유돼요.</li>
         <li>언제든 끌 수 있어요. 위치 원본은 90일, 위치를 제공한 기록은 1년 보관돼요.</li>
       </ul>
-      <a href="/terms/location" className="mt-2 inline-block py-1 text-sm font-semibold text-brand underline">
-        약관 전문 보기
-      </a>
+      <button
+        type="button"
+        aria-expanded={showTerms}
+        onClick={() => setShowTerms((v) => !v)}
+        className="mt-2 inline-block min-h-11 text-sm font-semibold text-brand underline"
+      >
+        {showTerms ? "접기" : "약관 전문 보기"}
+      </button>
+      {showTerms && (
+        <div className="max-h-60 overflow-y-auto rounded-xl border border-line p-3">
+          <LocationTermsBody compact />
+        </div>
+      )}
 
       <div className="mt-3 border-t border-line pt-2">
         <Check checked={terms} onChange={setTerms}>
@@ -102,7 +115,7 @@ export function LocationConsentSheet({
         <Button loading={loading} disabled={!terms || !adult} onClick={() => onConfirm({ termsAgreed: true, batchNotice: batch })}>
           켜기
         </Button>
-        <Button variant="ghost" className="bg-black/5" onClick={onClose}>
+        <Button variant="ghost" className="bg-black/5" disabled={loading} onClick={onClose}>
           취소
         </Button>
       </SheetActions>
