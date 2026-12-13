@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { api, errorMessage, fetcher } from "@/lib/api";
@@ -10,8 +10,7 @@ import { uploadProfileImage } from "@/lib/image";
 import { getSharing, setSharing, withdrawConsent, type Sharing } from "@/lib/location";
 import { LOCATION_SHARING_ENABLED } from "@/lib/features";
 import { isApp, openExternal } from "@/lib/native";
-import { getPushState, openNotificationSettings, requestPushPermission, type PushState } from "@/lib/push";
-import type { CoupleStats, MemberStats, Settings, User } from "@/lib/types";
+import type { CoupleStats, MemberStats, User } from "@/lib/types";
 import { PageHeader } from "@/components/AppShell";
 import { BackgroundLocationNotice } from "@/components/BackgroundLocationNotice";
 import { LocationConsentSheet } from "@/components/LocationConsentSheet";
@@ -26,7 +25,6 @@ export default function MyPage() {
   const { me, partner, couple, refresh } = useSession();
   const toast = useToast();
   const stats = useSWR<CoupleStats>("/couples/me/stats", fetcher);
-  const settings = useSWR<Settings>("/users/me/settings", fetcher);
   const sharing = useSWR<Sharing>(LOCATION_SHARING_ENABLED ? "/location/sharing" : null, () => getSharing());
 
   const [editName, setEditName] = useState(false);
@@ -36,35 +34,6 @@ export default function MyPage() {
   const [consentOpen, setConsentOpen] = useState(false);
   const [consentBusy, setConsentBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [push, setPush] = useState<PushState | null>(null);
-
-  useEffect(() => {
-    void getPushState().then(setPush);
-  }, []);
-
-  const [pushBusy, setPushBusy] = useState(false);
-
-  const askPush = async () => {
-    if (pushBusy) return;
-    setPushBusy(true);
-    const s = await requestPushPermission();
-    setPushBusy(false);
-    setPush(s);
-    if (s.permission === "granted") toast("알림을 켰어요");
-  };
-
-  const updateSetting = async (patch: Partial<Settings>) => {
-    if (!settings.data) return;
-    const next = { ...settings.data, ...patch };
-    settings.mutate(next, { revalidate: false });
-    try {
-      await api("/users/me/settings", { method: "PATCH", body: next });
-    } catch (e) {
-      settings.mutate();
-      toast(errorMessage(e));
-    }
-  };
-
   const toggleSharing = async (enabled: boolean, opts?: { termsAgreed: true; ageConfirmed: true; batchNotice: boolean }): Promise<boolean> => {
     const prev: Sharing = sharing.data ?? { mine: false, partner: false };
     sharing.mutate({ ...prev, mine: enabled }, { revalidate: false });
@@ -195,48 +164,10 @@ export default function MyPage() {
         </Card>
 
         <Card>
-          <h2 className="mb-1 font-bold">알림</h2>
-          {push && !(push.supported && push.permission === "granted") && (
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-cream px-4 py-3">
-              {!push.supported ? (
-                <p className="text-sm text-sub">
-                  {isApp() ? "앱을 최신 버전으로 업데이트하면 알림을 받을 수 있어요" : "알림은 앱에서 받을 수 있어요"}
-                </p>
-              ) : push.permission === "denied" ? (
-                <>
-                  <p className="text-sm text-sub">휴대폰 설정에서 알림이 꺼져 있어요</p>
-                  <Button variant="soft" className="h-9 shrink-0 px-4 text-sm" onClick={openNotificationSettings}>
-                    설정 열기
-                  </Button>
-                </>
-              ) : (
-                <Button variant="soft" className="h-9 px-4 text-sm" loading={pushBusy} onClick={askPush}>
-                  알림 받기
-                </Button>
-              )}
-            </div>
-          )}
-          {settings.data ? (
-            <div className="flex flex-col divide-y divide-line">
-              <label className="flex items-center justify-between py-3">
-                <span>상대가 기록하면 알림</span>
-                <Toggle label="상대가 기록하면 알림" checked={settings.data.notifyPartnerPost} onChange={(v) => updateSetting({ notifyPartnerPost: v })} />
-              </label>
-              <label className="flex items-center justify-between py-3">
-                <span>내 기록에 반응하면 알림</span>
-                <Toggle label="내 기록에 반응하면 알림" checked={settings.data.notifyReaction} onChange={(v) => updateSetting({ notifyReaction: v })} />
-              </label>
-              <label className="flex items-center justify-between gap-3 py-3">
-                <span className="min-w-0">
-                  <span className="block">작년 오늘 알림</span>
-                  <span className="block text-xs text-sub">매일 저녁 8시, 지난 오늘의 기록이 있을 때</span>
-                </span>
-                <Toggle label="작년 오늘 알림" checked={settings.data.notifyMemoryToday} onChange={(v) => updateSetting({ notifyMemoryToday: v })} />
-              </label>
-            </div>
-          ) : (
-            <Spinner />
-          )}
+          <Link href="/me/notifications" className="flex min-h-11 items-center justify-between py-1">
+            <span className="font-bold">알림 설정</span>
+            <ChevronRight className="h-4 w-4 text-sub" />
+          </Link>
         </Card>
 
         {LOCATION_SHARING_ENABLED && (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { api, errorMessage, fetcher } from "@/lib/api";
@@ -19,6 +20,17 @@ import { Button, Confirm, DateField, Field, IconButton, inputClass, PRESS, Press
 const COLORS = ["#FF7A8A", "#FFA36C", "#F6C445", "#7CC69A", "#6FB3E8", "#A68EE8"];
 
 /** 월간 그리드(일요일 시작, 6주)의 첫날·마지막날 */
+/** "YYYY-MM-DD" 이고 실제 있는 날짜일 때만 그대로, 아니면 null */
+function validYmd(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  return toYmd(parseDate(value)) === value ? value : null;
+}
+
+function monthOf(ymd: string) {
+  const d = parseDate(ymd);
+  return { year: d.getFullYear(), month: d.getMonth() };
+}
+
 function gridRange(year: number, month: number) {
   const first = new Date(year, month, 1);
   const start = new Date(first);
@@ -44,11 +56,20 @@ async function fetchMonthPosts(from: string, to: string): Promise<Post[]> {
 
 export default function CalendarPage() {
   const today = todayKst();
-  const [cursor, setCursor] = useState(() => {
-    const d = parseDate(today);
-    return { year: d.getFullYear(), month: d.getMonth() };
-  });
-  const [selected, setSelected] = useState(today);
+  // 메모 알림을 누르면 /calendar?date=YYYY-MM-DD 로 열려 그 날을 바로 보여 줌
+  const dateParam = validYmd(useSearchParams().get("date"));
+  const initial = dateParam ?? today;
+  const [cursor, setCursor] = useState(() => monthOf(initial));
+  const [selected, setSelected] = useState(initial);
+  // 이미 캘린더를 보고 있을 때 다른 날짜 알림으로 들어와도 반영 (렌더 중 prop 반영 패턴)
+  const [lastParam, setLastParam] = useState(dateParam);
+  if (dateParam !== lastParam) {
+    setLastParam(dateParam);
+    if (dateParam) {
+      setSelected(dateParam);
+      setCursor(monthOf(dateParam));
+    }
+  }
   const [editing, setEditing] = useState<CalendarMemo | "new" | null>(null);
 
   const { days, from, to } = useMemo(() => gridRange(cursor.year, cursor.month), [cursor]);

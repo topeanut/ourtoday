@@ -134,7 +134,7 @@ public class UserService {
     public UserSettingsResponse updateSettings(UUID userId, UserSettingsUpdateRequest request) {
         UserSettings settings = getOrCreateSettings(userId);
         settings.updateNotificationSettings(request.notifyMemoryToday(), request.notifyPartnerPost(),
-            request.notifyReaction());
+            request.notifyReaction(), request.notifyComment(), request.notifyCalendarMemo());
         return toResponse(settings);
     }
 
@@ -146,7 +146,7 @@ public class UserService {
 
     private UserSettingsResponse toResponse(UserSettings settings) {
         return new UserSettingsResponse(settings.isNotifyMemoryToday(), settings.isNotifyPartnerPost(),
-            settings.isNotifyReaction());
+            settings.isNotifyReaction(), settings.isNotifyComment(), settings.isNotifyCalendarMemo());
     }
 
     private User getUser(UUID userId) {

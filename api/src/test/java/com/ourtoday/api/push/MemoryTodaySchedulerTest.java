@@ -145,7 +145,7 @@ class MemoryTodaySchedulerTest {
     @Test
     void 설정을_끈_사람은_빠진다() {
         post(LocalDate.of(2025, 11, 22));
-        userService.updateSettings(a, new UserSettingsUpdateRequest(false, null, null));
+        userService.updateSettings(a, new UserSettingsUpdateRequest(false, null, null, null, null));
         fake.reset();
 
         scheduler.sendMemoryToday();

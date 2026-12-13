@@ -10,6 +10,8 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
 
     List<Comment> findByPostIdOrderByCreatedAtAsc(UUID postId);
 
+    boolean existsByPostIdAndAuthorId(UUID postId, UUID authorId);
+
     List<Comment> findByPostIdInOrderByCreatedAtAsc(Collection<UUID> postIds);
 
     void deleteByPostId(UUID postId);
