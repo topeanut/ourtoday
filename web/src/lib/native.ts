@@ -15,6 +15,7 @@ type NativeMessage =
   | { type: "authToken"; clear: true }
   | { type: "locationShare"; enabled: boolean }
   | { type: "locationStatus" }
+  | { type: "locationBackgroundPermission" }
   | { type: "requestReview" };
 
 declare global {

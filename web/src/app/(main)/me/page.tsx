@@ -13,6 +13,7 @@ import { isApp, openExternal } from "@/lib/native";
 import { getPushState, openNotificationSettings, requestPushPermission, type PushState } from "@/lib/push";
 import type { CoupleStats, MemberStats, Settings, User } from "@/lib/types";
 import { PageHeader } from "@/components/AppShell";
+import { BackgroundLocationNotice } from "@/components/BackgroundLocationNotice";
 import { LocationConsentSheet } from "@/components/LocationConsentSheet";
 import { CameraIcon, ChevronRight } from "@/components/Icons";
 import { ProfilePhotoPicker } from "@/components/ProfilePhotoPicker";
@@ -250,6 +251,7 @@ export default function MyPage() {
               </span>
               <Toggle label="위치 공유" checked={sharing.data?.mine ?? false} onChange={onToggleSharing} />
             </label>
+            <BackgroundLocationNotice sharing={sharing.data?.mine ?? false} />
             <Link href="/location/history" className="flex min-h-11 items-center justify-between py-2 text-[15px]">
               내 지난 경로
               <ChevronRight className="h-4 w-4 text-sub" />

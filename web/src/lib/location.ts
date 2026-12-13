@@ -74,6 +74,27 @@ export async function withdrawConsent() {
   }
 }
 
+/** "항상 허용" 요청 (Android: 시스템 권한창/설정 화면). 앱이 아니면 아무 일도 안 함 */
+export function requestBackgroundLocation() {
+  if (isApp()) postNative({ type: "locationBackgroundPermission" });
+}
+
+/** 네이티브가 보고하는 위치 권한. Android: denied|granted|background, iOS: always|whenInUse|denied|restricted|notDetermined */
+export function useLocationAuthorization(active: boolean): string | null {
+  const [authorization, setAuthorization] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active || !isApp()) return;
+    const onStatus = (e: Event) => {
+      const a = (e as CustomEvent<{ authorization?: string }>).detail?.authorization;
+      setAuthorization(typeof a === "string" ? a : null);
+    };
+    window.addEventListener("ourtoday:locationStatus", onStatus);
+    postNative({ type: "locationStatus" });
+    return () => window.removeEventListener("ourtoday:locationStatus", onStatus);
+  }, [active]);
+  return authorization;
+}
+
 export interface LocationNotice {
   id: string;
   message: string;

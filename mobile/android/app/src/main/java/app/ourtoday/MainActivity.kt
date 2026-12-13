@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
@@ -91,6 +92,32 @@ class MainActivity : AppCompatActivity(), NativeBridge.Handler {
             pendingGeolocationOrigin = null
             pendingGeolocationCallback = null
         }
+
+    /** "항상 허용"(백그라운드 위치) 요청 진행 중. 설정 화면에서 돌아올 때 상태를 다시 알리기 위함 */
+    private var pendingBackgroundRequest = false
+
+    private val requestBackgroundPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            sendLocationState()
+            // 거부 + 더 이상 시스템 창이 안 뜨는 상태(영구 거부)면 앱 설정으로 안내
+            if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+                openAppDetailsSettings()
+            } else {
+                pendingBackgroundRequest = false
+            }
+        }
+
+    private fun openAppDetailsSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (e: ActivityNotFoundException) {
+            Log.w("MainActivity", "app details settings unavailable", e)
+            pendingBackgroundRequest = false
+        }
+    }
 
     /** 웹의 위치 공유 켜기 요청으로 권한창을 띄운 상태 */
     private var pendingShareEnable = false
@@ -209,6 +236,10 @@ class MainActivity : AppCompatActivity(), NativeBridge.Handler {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        if (pendingBackgroundRequest) {
+            pendingBackgroundRequest = false
+            sendLocationState()
+        }
     }
 
     override fun onPause() {
@@ -313,6 +344,21 @@ class MainActivity : AppCompatActivity(), NativeBridge.Handler {
     override fun onLocationStatus() {
         LocationEngine.init(applicationContext)
         sendLocationState()
+    }
+
+    override fun onLocationBackgroundPermission() {
+        LocationEngine.init(applicationContext)
+        if (!LocationEngine.ENABLED ||
+            !LocationEngine.hasLocationPermission(this) ||
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            sendLocationState()
+            return
+        }
+        pendingBackgroundRequest = true
+        requestBackgroundPermission.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
     }
 
     /** 인앱 리뷰 요청. OS 공식 팝업만 사용하고, 실패는 로그만 남긴다 */

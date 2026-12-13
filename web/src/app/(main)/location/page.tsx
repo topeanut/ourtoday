@@ -7,8 +7,13 @@ import { PageHeader } from "@/components/AppShell";
 import { BackIcon, ChevronRight, MapPin } from "@/components/Icons";
 import { Button, Card, IconButton, Toggle } from "@/components/ui";
 import { formatDay, formatMonthDayKst, kstYmd, relativeTime, todayKst } from "@/lib/date";
+import useSWR from "swr";
+import { BackgroundLocationNotice } from "@/components/BackgroundLocationNotice";
+import { LOCATION_SHARING_ENABLED } from "@/lib/features";
 import {
   getNotices,
+  getSharing,
+  type Sharing,
   getTrack,
   type LocationNotice,
   releasePrecise,
@@ -57,6 +62,7 @@ export default function LocationPage() {
   const [me, setMe] = useState<LatLng | null>(null);
   const [notices, setNotices] = useState<LocationNotice[] | null>(null);
 
+  const mySharing = useSWR<Sharing>(LOCATION_SHARING_ENABLED ? "/location/sharing" : null, () => getSharing());
   const preciseOn = preciseUntil !== null;
   const { data } = usePartnerLocation(true, preciseOn);
   const sharingOff = data !== null && !data.partnerSharing;
@@ -225,6 +231,7 @@ export default function LocationPage() {
         }
       />
       <div className="mx-auto max-w-2xl px-4 pb-10 md:px-8">
+        {LOCATION_SHARING_ENABLED && <BackgroundLocationNotice sharing={mySharing.data?.mine ?? false} />}
         {sharingOff && (
           <Card className="mb-4 flex items-center gap-3">
             <MapPin className="h-5 w-5 text-sub" />
