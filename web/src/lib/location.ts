@@ -13,6 +13,14 @@ export interface LatLng {
 export interface Sharing {
   mine: boolean;
   partner: boolean;
+  batchNotice?: boolean;
+}
+
+export interface SharingOptions {
+  /** 켤 때 필수: 위치기반서비스 약관 동의 */
+  termsAgreed?: boolean;
+  /** 제공 내역을 30일 단위로 모아서 통보받기 */
+  batchNotice?: boolean;
 }
 
 export interface PartnerLocation {
@@ -29,8 +37,11 @@ export interface Track {
 
 export const getSharing = () => api<Sharing>("/location/sharing");
 
-export async function setSharing(enabled: boolean) {
-  const res = await api<Sharing>("/location/sharing", { method: "PUT", body: { enabled } });
+export async function setSharing(enabled: boolean, opts?: SharingOptions) {
+  const res = await api<Sharing>("/location/sharing", {
+    method: "PUT",
+    body: { enabled, termsAgreed: opts?.termsAgreed, batchNotice: opts?.batchNotice },
+  });
   // 서버 반영 성공 후 네이티브에 공유 on/off 알림 (실패해도 토글은 성공 처리)
   if (isApp()) {
     try {
@@ -47,6 +58,9 @@ export async function setSharing(enabled: boolean) {
   }
   return res;
 }
+
+/** 위치 동의 철회: 내 위치 기록(원본·경로·제공 확인자료)을 모두 삭제 */
+export const withdrawConsent = () => api<void>("/location/consent", { method: "DELETE" });
 
 export const getPartner = () => api<PartnerLocation>("/location/partner");
 
