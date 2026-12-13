@@ -150,7 +150,7 @@ class LocationNoticeFlowTest {
         assertThat(noticeRepository.findAll()).hasSize(1);
         LocationNotice n = noticeRepository.findAll().get(0);
         assertThat(n.getUserId()).isEqualTo(partnerId);
-        assertThat(n.getMessage()).contains("민지님에게 대략 위치가 제공됐어요").contains("KST").contains("목적: 연인 위치 공유");
+        assertThat(n.getMessage()).contains("민지님에게 대략 위치·이동 경로가 제공됐어요").contains("KST").contains("목적: 연인 위치 공유");
         assertThat(n.getMessage()).doesNotContain("37.").doesNotContain("127.");
 
         // 10분 안 재조회는 기록 안 됨 → 통보도 없음
@@ -177,7 +177,7 @@ class LocationNoticeFlowTest {
 
         List<String> messages = noticeRepository.findAll().stream().map(LocationNotice::getMessage).toList();
         assertThat(messages).hasSize(3);
-        assertThat(messages.stream().filter(m -> m.contains("이동 경로가")).count()).isEqualTo(1);
+        assertThat(messages.stream().filter(m -> m.contains("대략 위치·이동 경로가")).count()).isEqualTo(1);
         assertThat(messages.stream().filter(m -> m.contains("정확한 위치가")).count()).isEqualTo(2);
     }
 
@@ -197,9 +197,9 @@ class LocationNoticeFlowTest {
         assertThat(userRepository.findById(noNick).orElseThrow().getNickname()).isBlank();
         shareAs(partner, false);
 
-        noticeService.notifyProvision(noNick, partnerId, ProvisionLabel.APPROX);
+        noticeService.notifyProvision(noNick, partnerId, ProvisionLabel.COARSE);
 
-        assertThat(noticeRepository.findAll().get(0).getMessage()).startsWith("연인님에게 대략 위치가");
+        assertThat(noticeRepository.findAll().get(0).getMessage()).startsWith("연인님에게 대략 위치·이동 경로가");
     }
 
     @Test
@@ -307,7 +307,7 @@ class LocationNoticeFlowTest {
     }
 
     private void shareAs(String token, boolean batch) throws Exception {
-        putSharing(token, "{\"enabled\":true,\"termsAgreed\":true,\"batchNotice\":" + batch + "}").andExpect(status().isOk());
+        putSharing(token, "{\"enabled\":true,\"termsAgreed\":true,\"ageConfirmed\":true,\"batchNotice\":" + batch + "}").andExpect(status().isOk());
     }
 
     private org.springframework.test.web.servlet.ResultActions putSharing(String token, String body) throws Exception {

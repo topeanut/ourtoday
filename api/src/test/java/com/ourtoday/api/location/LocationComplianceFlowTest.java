@@ -44,6 +44,8 @@ class LocationComplianceFlowTest {
     @Autowired LocationPointRepository pointRepository;
     @Autowired LocationAccessLogRepository accessLogRepository;
     @Autowired LocationCleanupScheduler cleanupScheduler;
+    @Autowired LocationNoticeRepository noticeRepository;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired MutableClock clock;
 
     UUID meId;
@@ -70,8 +72,54 @@ class LocationComplianceFlowTest {
     }
 
     @Test
+    void 만14세_확인없이_켜면_400() throws Exception {
+        put(me, "{\"enabled\":true,\"termsAgreed\":true}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        put(me, "{\"enabled\":true,\"termsAgreed\":true,\"ageConfirmed\":false}").andExpect(status().isBadRequest());
+        assertThat(shareRepository.findById(meId)).isEmpty();
+    }
+
+    @Test
+    void 동의없이_켜진_예전_공유는_공유로_보지_않는다() throws Exception {
+        shareRepository.saveAndFlush(LocationShare.of(partnerId, true));
+        point(partnerId);
+
+        mvc.perform(get("/api/v1/location/partner").header("Authorization", me))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.partnerSharing").value(false));
+        assertThat(accessLogRepository.findAll()).isEmpty();
+
+        shareRepository.saveAndFlush(LocationShare.of(meId, true));
+        mvc.perform(get("/api/v1/location/sharing").header("Authorization", me))
+            .andExpect(jsonPath("$.mine").value(false)).andExpect(jsonPath("$.partner").value(false));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/v1/location/points").header("Authorization", me)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"points\":[{\"lat\":37.5,\"lng\":127.0,\"capturedAt\":\"" + clock.instant() + "\",\"source\":\"COARSE\"}]}"))
+            .andExpect(status().isForbidden());
+
+        // 다시 켜면(동의 포함) 정상 공유
+        put(me, "{\"enabled\":true,\"termsAgreed\":true,\"ageConfirmed\":true}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.mine").value(true));
+    }
+
+    @Test
+    void 알림은_1년이_지나면_삭제된다() {
+        var now = clock.instant();
+        var old = noticeRepository.saveAndFlush(LocationNotice.of(meId, null, null, "오래된 알림"));
+        var fresh = noticeRepository.saveAndFlush(LocationNotice.of(meId, null, null, "최근 알림"));
+        jdbc.update("update location_notices set created_at = ? where id = ?",
+            java.sql.Timestamp.from(now.minus(Duration.ofDays(366))), old.getId());
+        jdbc.update("update location_notices set created_at = ? where id = ?",
+            java.sql.Timestamp.from(now.minus(Duration.ofDays(364))), fresh.getId());
+
+        cleanupScheduler.deleteExpiredPoints();
+
+        assertThat(noticeRepository.findAll()).extracting(LocationNotice::getMessage).containsExactly("최근 알림");
+    }
+
+    @Test
     void 동의하고_켜면_동의정보가_저장된다() throws Exception {
-        put(me, "{\"enabled\":true,\"termsAgreed\":true,\"batchNotice\":true}")
+        put(me, "{\"enabled\":true,\"termsAgreed\":true,\"ageConfirmed\":true,\"batchNotice\":true}")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.mine").value(true))
             .andExpect(jsonPath("$.batchNotice").value(true));
@@ -84,10 +132,10 @@ class LocationComplianceFlowTest {
 
     @Test
     void 끄는_건_동의없이_가능하고_다시_켜면_동의정보가_갱신된다() throws Exception {
-        put(me, "{\"enabled\":true,\"termsAgreed\":true,\"batchNotice\":true}").andExpect(status().isOk());
+        put(me, "{\"enabled\":true,\"termsAgreed\":true,\"ageConfirmed\":true,\"batchNotice\":true}").andExpect(status().isOk());
         put(me, "{\"enabled\":false}").andExpect(status().isOk());
         clock.advance(Duration.ofDays(1));
-        put(me, "{\"enabled\":true,\"termsAgreed\":true}").andExpect(status().isOk());
+        put(me, "{\"enabled\":true,\"termsAgreed\":true,\"ageConfirmed\":true}").andExpect(status().isOk());
 
         LocationShare share = shareRepository.findById(meId).orElseThrow();
         assertThat(share.getTermsAgreedAt()).isEqualTo(clock.instant());
@@ -151,7 +199,7 @@ class LocationComplianceFlowTest {
     }
 
     private void share(String token) throws Exception {
-        put(token, "{\"enabled\":true,\"termsAgreed\":true}").andExpect(status().isOk());
+        put(token, "{\"enabled\":true,\"termsAgreed\":true,\"ageConfirmed\":true}").andExpect(status().isOk());
     }
 
     private void point(UUID userId) {

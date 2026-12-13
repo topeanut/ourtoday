@@ -48,6 +48,7 @@ class LocationCleanupFlowTest {
     @Autowired LocationShareRepository shareRepository;
     @Autowired LocationShareEventRepository shareEventRepository;
     @Autowired LocationAccessLogRepository accessLogRepository;
+    @Autowired LocationNoticeRepository noticeRepository;
     @Autowired FakePushSender pushSender;
     @Autowired MutableClock clock;
 
@@ -80,7 +81,9 @@ class LocationCleanupFlowTest {
             .noneMatch(r -> r.getRequesterId().equals(meId) || r.getTargetId().equals(meId));
         assertThat(dailyRepository.findAll()).noneMatch(d -> d.getUserId().equals(meId));
         assertThat(locationService.isSharing(meId)).isFalse();
-        assertThat(accessLogRepository.findAll()).hasSize(1);
+        // target=나 기록은 파기, viewer=나(상대의 기록)는 유지
+        assertThat(accessLogRepository.findAll()).extracting(LocationAccessLog::getTargetId).containsExactly(partnerId);
+        assertThat(noticeRepository.findAll()).extracting(LocationNotice::getUserId).containsExactly(partnerId);
         assertThat(shareRepository.findById(meId)).isEmpty();
         assertThat(shareEventRepository.findAll()).noneMatch(e -> e.getUserId().equals(meId));
         assertThat(locationService.isSharing(partnerId)).isFalse();
@@ -130,11 +133,14 @@ class LocationCleanupFlowTest {
         dailyRepository.save(LocationDaily.of(meId, coupleService.getConnectedCoupleId(meId),
             LocalDate.of(2026, 11, 20), 2, now, now, "abc"));
         accessLogRepository.save(LocationAccessLog.of(partnerId, meId, AccessKind.PRECISE, now));
+        accessLogRepository.save(LocationAccessLog.of(meId, partnerId, AccessKind.COARSE, now));
+        noticeRepository.save(LocationNotice.of(meId, null, null, "내 알림"));
+        noticeRepository.save(LocationNotice.of(partnerId, null, null, "상대 알림"));
     }
 
     private void toggle(String token, boolean enabled) throws Exception {
         mvc.perform(put("/api/v1/location/sharing").header("Authorization", token)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true}"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true,\"ageConfirmed\":true}"))
             .andExpect(status().isOk());
     }
 

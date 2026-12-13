@@ -42,6 +42,7 @@ public class LocationService {
     private final PreciseRequestRepository preciseRequestRepository;
     private final LocationAccessLogRepository accessLogRepository;
     private final LocationNoticeService noticeService;
+    private final LocationNoticeRepository noticeRepository;
     private final PushDispatcher pushDispatcher;
     private final CoupleService coupleService;
     private final Clock clock;
@@ -50,12 +51,13 @@ public class LocationService {
     @Transactional
     public SharingResponse setSharing(UUID userId, SharingRequest request) {
         boolean enabled = request.enabled();
-        if (enabled && !Boolean.TRUE.equals(request.termsAgreed())) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "위치 공유를 켜려면 약관 동의가 필요합니다.");
+        // termsAgreedAt 은 약관 동의와 만 14세 이상 확인 둘 다를 뜻한다
+        if (enabled && (!Boolean.TRUE.equals(request.termsAgreed()) || !Boolean.TRUE.equals(request.ageConfirmed()))) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "위치 공유를 켜려면 약관 동의와 만 14세 이상 확인이 필요합니다.");
         }
         UUID coupleId = coupleService.getConnectedCoupleId(userId);
         LocationShare share = shareRepository.findById(userId).orElse(null);
-        boolean previous = share != null && share.isEnabled();
+        boolean previous = share != null && share.isSharing();
         if (share == null) {
             share = shareRepository.save(LocationShare.of(userId, enabled));
         } else {
@@ -82,7 +84,7 @@ public class LocationService {
 
     @Transactional(readOnly = true)
     public boolean isSharing(UUID userId) {
-        return shareRepository.findById(userId).map(LocationShare::isEnabled).orElse(false);
+        return shareRepository.findById(userId).map(LocationShare::isSharing).orElse(false);
     }
 
     /** 해당 시각 이전(포함) 가장 최근 이벤트로 판정. 이벤트가 없으면 false */
@@ -117,7 +119,7 @@ public class LocationService {
         boolean preciseActive = hasActivePreciseRequest(partnerId);
         return pointRepository.findTopByUserIdOrderByCapturedAtDesc(partnerId)
             .map(p -> {
-                recordProvision(userId, partnerId, AccessKind.COARSE, ProvisionLabel.APPROX);
+                recordProvision(userId, partnerId, AccessKind.COARSE, ProvisionLabel.COARSE);
                 return new PartnerLocationResponse(true, new LatLng(p.getLat(), p.getLng()),
                     p.getCapturedAt(), preciseActive);
             })
@@ -147,7 +149,7 @@ public class LocationService {
             });
         // 경로가 실제로 나간 경우만 제공 사실로 기록
         if (!track.path().isEmpty()) {
-            recordProvision(userId, partnerId, AccessKind.COARSE, ProvisionLabel.TRACK);
+            recordProvision(userId, partnerId, AccessKind.COARSE, ProvisionLabel.COARSE);
         }
         return track;
     }
@@ -210,7 +212,8 @@ public class LocationService {
 
     /**
      * 커플 해제 직전(동기 이벤트, 같은 트랜잭션)에 호출돼 상대가 아직 조회되는 시점에 정리한다.
-     * 일자 요약은 본인 기록이라 유지(탈퇴 때만 삭제), 접근 로그는 법적 기록이라 항상 유지
+     * 일자 요약은 본인 기록이라 유지(탈퇴 때만 삭제). 제공 기록(접근 로그)·알림은 해제 때는 유지하고
+     * 동의 철회와 탈퇴 때 파기한다
      */
     @EventListener
     @Transactional
@@ -227,7 +230,7 @@ public class LocationService {
         purge(userId, false, true);
     }
 
-    /** 탈퇴는 완전 삭제: 해제 정리 + 일자 요약. 호출 시점엔 이미 커플이 해제돼 있을 수 있어 off 푸시는 건너뜀 */
+    /** 탈퇴는 완전 삭제: 해제 정리 + 일자 요약 + 제공 기록·알림. 호출 시점엔 이미 커플이 해제돼 있을 수 있어 off 푸시는 건너뜀 */
     @Transactional
     public void purgeOnWithdraw(UUID userId) {
         purge(userId, true, true);
@@ -255,6 +258,9 @@ public class LocationService {
         preciseRequestRepository.deleteByRequesterIdOrTargetId(userId, userId);
         if (deleteSummaries) {
             dailyRepository.deleteByUserId(userId);
+            // 탈퇴는 동의 철회와 같게: 내 위치가 제공된 기록(target=나)과 알림함도 파기. viewer=나 기록은 상대의 기록이라 유지
+            accessLogRepository.deleteAllByTarget(userId);
+            noticeRepository.deleteAllByUser(userId);
         }
     }
 

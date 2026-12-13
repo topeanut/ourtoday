@@ -155,7 +155,7 @@ class LocationTrackFlowTest {
 
     private void toggle(String token, boolean enabled) throws Exception {
         mvc.perform(put("/api/v1/location/sharing").header("Authorization", token)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true}"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + ",\"termsAgreed\":true,\"ageConfirmed\":true}"))
             .andExpect(status().isOk());
     }
 
