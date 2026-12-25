@@ -49,7 +49,16 @@ curl https://ourtoday.vercel.app/api/v1/health      # 기동 ~1분
 
 서버 `.env` 에 `API_DOCKERFILE=Dockerfile.runtime` 이 있어서 `api/Dockerfile.runtime`(jar 만 복사)로 빌드됨.
 
-## SSH 가 타임아웃 나면
+## SSH 접속 — Tailscale (2026-12-25~)
+
+서버와 개발 맥이 Tailscale 사설망에 들어가 있어서, 어디서 작업하든 공인 IP·보안 목록과 상관없이 `ssh ourtoday` 로 접속 (맥 `~/.ssh/config` 별칭, 실제 Tailscale 주소는 `DEPLOY.private.md`).
+
+- 새 맥/다른 장소: Tailscale 앱 설치(`brew install --cask tailscale-app`) → 같은 계정 로그인 → `~/.ssh/config` 에 `Host ourtoday` (HostName = 서버 Tailscale 주소, User ubuntu, IdentityFile ~/.ssh/ourtoday-key) 추가. known_hosts 는 공인 IP 항목의 키를 Tailscale 주소로 복사 (`ssh-keygen -F <공인IP>`)
+- 서버 쪽: `tailscale status` / `systemctl status tailscaled` (메모리 ~35MB, 부팅 시 자동 시작)
+- **서버 노드 키 만료(기본 180일) 끄기**: Tailscale 관리 콘솔 → Machines → `ourtoday-api` → Disable key expiry. 안 끄면 만료되는 날 Tailscale 접속이 끊김
+- Tailscale 이 안 될 때만 아래 비상 절차(보안 목록 22번)를 씀
+
+## SSH 가 타임아웃 나면 (비상용 — Tailscale 이 안 될 때)
 
 개발자 공인 IP 가 바뀐 것 (맥에서 `curl -s https://api.ipify.org` 로 확인). **맥 터미널이 아니라** Oracle 콘솔 → Cloud Shell 에서 보안 목록 22번 source 를 새 IP `/32` 로 교체.
 
