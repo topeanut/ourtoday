@@ -37,6 +37,8 @@ public class CommentService {
         return comments.stream().map(c -> toResponse(c, users)).toList();
     }
 
+    // 내부 호출은 프록시를 거치지 않으므로 여기에도 트랜잭션이 필요하다 (AFTER_COMMIT 알림 때문)
+    @Transactional
     public CommentResponse create(UUID userId, UUID postId, String content) {
         return create(userId, postId, content, null);
     }
