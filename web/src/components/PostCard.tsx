@@ -7,7 +7,7 @@ import { api, errorMessage, revalidateAll } from "@/lib/api";
 import { formatDay } from "@/lib/date";
 import { haptic, share } from "@/lib/native";
 import type { EmojiType, Post } from "@/lib/types";
-import { CloseIcon, CommentIcon, EditIcon, MapPin, MoreIcon, ShareIcon, TrashIcon } from "./Icons";
+import { CloseIcon, CommentIcon, EditIcon, MapPin, MoreIcon, ReplyIcon, ShareIcon, TrashIcon } from "./Icons";
 import { useSession } from "./Session";
 import { SkeletonImage } from "./SkeletonImage";
 import { useToast } from "./Toast";
@@ -136,7 +136,15 @@ function CommentPreview({ post }: { post: Post }) {
         <ul className="mb-2 space-y-1">
           {post.recentComments.map((c) => (
             <li key={c.id} className="flex gap-2 text-sm">
-              <span className="shrink-0 font-semibold">{c.author.nickname}</span>
+              <span className="flex shrink-0 items-center gap-1 font-semibold">
+                {c.parentId && (
+                  <>
+                    <ReplyIcon className="h-3.5 w-3.5 text-sub" />
+                    <span className="sr-only">답글</span>
+                  </>
+                )}
+                {c.author.nickname}
+              </span>
               <span className="min-w-0 flex-1 truncate">{c.content}</span>
             </li>
           ))}

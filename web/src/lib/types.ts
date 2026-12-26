@@ -67,6 +67,10 @@ export interface Post {
 
 export interface Comment {
   id: UUID;
+  /** 답글이면 최상위 댓글 id (서버가 한 단계로 맞춤) */
+  parentId: UUID | null;
+  /** 답글이 남아 있어 자리만 남은 삭제 댓글. content 는 "" */
+  deleted: boolean;
   author: Post["author"];
   content: string;
   createdAt: string;

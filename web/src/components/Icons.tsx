@@ -44,6 +44,9 @@ export const EditIcon = ({ className }: P) =>
   svg(className, <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>);
 export const CommentIcon = ({ className }: P) =>
   svg(className, <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.2-4.3A8 8 0 1 1 21 12z" />);
+/** 답글 표시용 꺾인 화살표 */
+export const ReplyIcon = ({ className }: P) =>
+  svg(className, <><path d="M5 5v5a4 4 0 0 0 4 4h10" /><path d="m15 10 4 4-4 4" /></>);
 export const TrashIcon = ({ className }: P) =>
   svg(className, <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></>);
 /** Apple 로고 (Sign in with Apple 버튼용) */
