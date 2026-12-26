@@ -46,7 +46,7 @@ public class Comment {
     private UUID parentId;
 
     // 답글이 달린 댓글을 지우면 행은 남기고 삭제 표시만 한다
-    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean deleted;
 
     @CreationTimestamp

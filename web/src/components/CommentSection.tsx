@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
-import { api, errorMessage, fetcher, revalidateAll } from "@/lib/api";
+import { api, ApiError, errorMessage, fetcher, revalidateAll } from "@/lib/api";
 import { relativeTime } from "@/lib/date";
 import { canRequestReview, REVIEW_DELAY_MS, requestReview } from "@/lib/review";
 import { useKeyboardViewport } from "@/lib/useKeyboardViewport";
@@ -63,6 +63,17 @@ export function CommentSection({ postId, postAuthorId }: { postId: string; postA
   /** 서버 응답을 기다리지 않고 바로 목록에 붙임. 실패하면 SWR 이 원래 목록으로 되돌림 */
   const create = async (content: string) => {
     const target = replyTo;
+    // 답글 부모는 보내는 시점의 목록에서 다시 찾음 (그 사이 지워졌을 수 있음)
+    let parentId: UUID | undefined;
+    if (target) {
+      const t = groupComments(data ?? []).find((g) => g.rootId === target.rootId);
+      const first = t?.replies.find((c) => !c.id.startsWith(PENDING_PREFIX));
+      parentId = t ? (t.root ? t.root.id : first?.id) : undefined;
+      if (!parentId) {
+        setReplyTo(null);
+        throw new Error("답글을 달 댓글이 없어졌어요");
+      }
+    }
     const now = new Date().toISOString();
     const author = { id: me.id, nickname: me.nickname, profileImageUrl: me.profileImageUrl };
     const temp: Comment = {
@@ -74,14 +85,20 @@ export function CommentSection({ postId, postAuthorId }: { postId: string; postA
       createdAt: now,
       updatedAt: now,
     };
-    const body = target ? { content, parentId: target.parentId } : { content };
-    await mutate(
-      async (cur) => {
-        const saved = await api<Comment>(`/posts/${postId}/comments`, { method: "POST", body });
-        return [...(cur ?? []), saved];
-      },
-      { optimisticData: (cur) => [...(cur ?? []), temp], rollbackOnError: true, revalidate: false },
-    );
+    const body = parentId ? { content, parentId } : { content };
+    try {
+      await mutate(
+        async (cur) => {
+          const saved = await api<Comment>(`/posts/${postId}/comments`, { method: "POST", body });
+          return [...(cur ?? []), saved];
+        },
+        { optimisticData: (cur) => [...(cur ?? []), temp], rollbackOnError: true, revalidate: false },
+      );
+    } catch (e) {
+      // 답글 대상이 이미 없으면 다음 전송도 같은 404 가 나므로 대상을 비움
+      if (target && e instanceof ApiError && e.status === 404) setReplyTo((cur) => (cur === target ? null : cur));
+      throw e;
+    }
     // 그 사이 다른 대상을 골랐으면 그대로 둠
     setReplyTo((cur) => (cur === target ? null : cur));
     revalidateAll();
@@ -121,6 +138,7 @@ export function CommentSection({ postId, postAuthorId }: { postId: string; postA
     try {
       await api(`/posts/${postId}/comments/${deleting.id}`, { method: "DELETE" });
       setDeleting(null);
+      setReplyTo((cur) => (cur && (cur.parentId === deleting.id || cur.rootId === deleting.id) ? null : cur));
       toast(deleting.parentId ? "답글을 지웠어요" : "댓글을 지웠어요");
       await refresh();
     } catch (e) {
@@ -217,7 +235,7 @@ export function CommentSection({ postId, postAuthorId }: { postId: string; postA
         </div>
       </Sheet>
 
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title="댓글 수정">
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.parentId ? "답글 수정" : "댓글 수정"}>
         {editing && <EditForm key={editing.id} initial={editing.content} onSubmit={saveEdit} />}
       </Sheet>
 
@@ -267,7 +285,7 @@ function CommentRow({
         <p className="flex items-baseline gap-2">
           <span className="text-sm font-semibold">{c.author.nickname}</span>
           <span className="text-xs text-sub">{relativeTime(c.createdAt)}</span>
-          {!pending && <ReplyButton onClick={onReply} />}
+          {!pending && <ReplyButton onClick={onReply} label={`${c.author.nickname}에게 답글`} />}
         </p>
         <p className="mt-0.5 whitespace-pre-line break-words text-[15px] leading-relaxed">{c.content}</p>
       </div>
@@ -285,15 +303,15 @@ function PlaceholderRow({ onReply }: { onReply: () => void }) {
   return (
     <p className="flex items-baseline gap-2 px-1">
       <span className="text-sm text-sub">삭제된 댓글이에요</span>
-      <ReplyButton onClick={onReply} />
+      <ReplyButton onClick={onReply} label="삭제된 댓글에 답글" />
     </p>
   );
 }
 
 /** 시간 옆 "답글" 글자 버튼. 글자는 작아도 누르는 범위는 위아래로 넓힘 (button 은 globals 에서 font: inherit 이라 크기는 안쪽 span 에) */
-function ReplyButton({ onClick }: { onClick: () => void }) {
+function ReplyButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <Pressable press="none" onClick={onClick} className="-my-2 px-1 py-2 text-sub hover:text-ink active:text-ink">
+    <Pressable press="none" onClick={onClick} aria-label={label} className="-my-2 px-1 py-2 text-sub hover:text-ink active:text-ink">
       <span className="text-xs font-medium">답글</span>
     </Pressable>
   );

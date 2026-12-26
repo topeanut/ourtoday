@@ -36,7 +36,8 @@ export function groupComments(list: Comment[]): CommentThread[] {
     }
     t.replies.push(c);
   }
-  return threads;
+  // 답글 없이 삭제 자리만 남은 묶음은 보여줄 게 없음 (탈퇴·동시 삭제 경합)
+  return threads.filter((t) => !(t.root?.deleted && t.replies.length === 0));
 }
 
 /** 화면에 보이는 댓글 수 (삭제된 댓글 자리 제외) — 피드 commentCount 와 같은 기준 */
