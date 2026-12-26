@@ -1,5 +1,7 @@
+import { isApp } from "./native";
+
 /**
- * 휴대폰(앱·모바일 브라우저)에서 카카오톡 앱으로 바로 로그인
+ * 휴대폰 모바일 브라우저에서 카카오톡 앱으로 바로 로그인 (앱 웹뷰는 제외, canUseTalkLogin 참고)
  *
  * 서버 주소(/oauth2/authorization/kakao)로 보내면 카카오가 웹 계정 로그인 화면(아이디·비밀번호)으로만 보내서
  * 카카오톡 앱이 열리지 않음. 카카오 JS SDK 의 Kakao.Auth.authorize 는 휴대폰에서 카카오톡을 바로 염
@@ -29,8 +31,12 @@ declare global {
   }
 }
 
+/**
+ * 모바일 브라우저에서만. 앱 웹뷰는 제외 — 카카오톡이 브라우저가 아닌 앱의 요청은 결과 없이 바로 닫아서
+ * (Android 실기기 확인, 2026-12-26) 버튼이 반응 없는 것처럼 보임. 앱은 카카오 계정 로그인 화면으로 보냄
+ */
 function canUseTalkLogin(): boolean {
-  return window.location.origin === SDK_ORIGIN && /Android|iPhone|iPod/i.test(navigator.userAgent);
+  return window.location.origin === SDK_ORIGIN && !isApp() && /Android|iPhone|iPod/i.test(navigator.userAgent);
 }
 
 let sdkPromise: Promise<KakaoSdk> | null = null;
