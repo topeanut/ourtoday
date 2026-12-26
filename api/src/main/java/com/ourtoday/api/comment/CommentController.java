@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Comment", description = "게시글 댓글 (대댓글 없음)")
+@Tag(name = "Comment", description = "게시글 댓글 (한 단계 답글)")
 @RestController
 @RequestMapping("/api/v1/posts/{postId}/comments")
 @RequiredArgsConstructor

@@ -286,7 +286,9 @@ public class PostService {
         if (postIds.isEmpty()) {
             return Map.of();
         }
+        // 삭제된 자리(답글 때문에 남은 껍데기)는 개수·미리보기에서 제외
         return commentRepository.findByPostIdInOrderByCreatedAtAsc(postIds).stream()
+            .filter(c -> !c.isDeleted())
             .collect(Collectors.groupingBy(Comment::getPostId));
     }
 

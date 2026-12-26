@@ -146,6 +146,27 @@ class CommentFlowTest {
     }
 
     @Test
+    void 피드는_삭제_자리를_세지도_보여주지도_않는다() throws Exception {
+        String a = commentId(write(me, "원댓글"));
+        reply(partner, a, "답글").andExpect(status().isCreated());
+        mvc.perform(delete(url() + "/" + a).header("Authorization", me))
+            .andExpect(status().isNoContent());
+
+        var content = objectMapper.readTree(mvc.perform(get("/api/v1/posts").header("Authorization", me))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString()).get("content");
+        for (var p : content) {
+            if (!p.get("id").asText().equals(postId)) continue;
+            org.assertj.core.api.Assertions.assertThat(p.get("commentCount").asInt()).isEqualTo(1);
+            var recent = p.get("recentComments");
+            org.assertj.core.api.Assertions.assertThat(recent).hasSize(1);
+            org.assertj.core.api.Assertions.assertThat(recent.get(0).get("parentId").asText()).isEqualTo(a);
+            return;
+        }
+        org.junit.jupiter.api.Assertions.fail("피드에 글이 없음");
+    }
+
+    @Test
     void 댓글이_없으면_빈_목록과_0() throws Exception {
         mvc.perform(get("/api/v1/posts/" + postId).header("Authorization", me))
             .andExpect(status().isOk())

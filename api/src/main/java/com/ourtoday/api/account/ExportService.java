@@ -164,6 +164,7 @@ public class ExportService {
 
         Map<UUID, List<Comment>> comments = postIds.isEmpty() ? Map.of()
             : commentRepository.findByPostIdInOrderByCreatedAtAsc(postIds).stream()
+                .filter(c -> !c.isDeleted())
                 .collect(Collectors.groupingBy(Comment::getPostId));
 
         List<Map<String, Object>> postData = new ArrayList<>();
@@ -186,8 +187,15 @@ public class ExportService {
                 .collect(Collectors.toMap(r -> r.emojiType().name(), ReactionCount::count,
                     (a, b) -> a, LinkedHashMap::new)));
             row.put("comments", comments.getOrDefault(post.getId(), List.of()).stream()
-                .map(c -> Map.of("author", name.apply(c.getAuthorId()), "content", c.getContent(),
-                    "createdAt", c.getCreatedAt()))
+                .map(c -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("id", c.getId());
+                    entry.put("parentId", c.getParentId());
+                    entry.put("author", name.apply(c.getAuthorId()));
+                    entry.put("content", c.getContent());
+                    entry.put("createdAt", c.getCreatedAt());
+                    return entry;
+                })
                 .toList());
             row.put("createdAt", post.getCreatedAt());
             postData.add(row);

@@ -205,6 +205,8 @@ class MyPageFlowTest {
             .filter(n -> !n.isEmpty()).findFirst().orElseThrow().get(0);
         assertThat(exported.get("content").asText()).isEqualTo("내보낼 댓글");
         assertThat(exported.get("author").asText()).isEqualTo("민지");
+        assertThat(exported.has("parentId")).isTrue();
+        assertThat(exported.get("parentId").isNull()).isTrue();
         assertThat(data.get("calendarMemos").get(0).get("title").asText()).isEqualTo("크리스마스");
         String imageEntry = data.get("posts").findValues("images").stream()
             .filter(n -> !n.isEmpty()).findFirst().orElseThrow().get(0).asText();
