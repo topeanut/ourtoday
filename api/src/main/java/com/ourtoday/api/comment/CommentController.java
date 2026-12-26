@@ -46,7 +46,7 @@ public class CommentController {
         @PathVariable UUID postId,
         @Valid @RequestBody CommentCreateRequest request
     ) {
-        return commentService.create(userId, postId, request.content());
+        return commentService.create(userId, postId, request.content(), request.parentId());
     }
 
     @Operation(summary = "댓글 수정", description = "작성자 본인만")

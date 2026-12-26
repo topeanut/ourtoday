@@ -37,12 +37,25 @@ public class CommentService {
         return comments.stream().map(c -> toResponse(c, users)).toList();
     }
 
-    @Transactional
     public CommentResponse create(UUID userId, UUID postId, String content) {
+        return create(userId, postId, content, null);
+    }
+
+    @Transactional
+    public CommentResponse create(UUID userId, UUID postId, String content, UUID parentId) {
         postService.getPostInMyCouple(userId, postId);
-        Comment comment = commentRepository.save(Comment.create(postId, userId, content));
-        publisher.publishEvent(new CommentCreatedEvent(postId, userId));
+        UUID rootId = parentId == null ? null : resolveRootId(postId, parentId);
+        Comment comment = commentRepository.save(Comment.create(postId, userId, content, rootId));
+        publisher.publishEvent(new CommentCreatedEvent(postId, userId, comment.getParentId()));
         return toResponse(comment, loadUsers(List.of(comment)));
+    }
+
+    // 같은 기록의 댓글만 부모가 될 수 있고, 답글에 답글을 달면 최상위 댓글에 붙인다
+    private UUID resolveRootId(UUID postId, UUID parentId) {
+        Comment parent = commentRepository.findById(parentId)
+            .filter(c -> c.getPostId().equals(postId))
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "댓글을 찾을 수 없습니다."));
+        return parent.isReply() ? parent.getParentId() : parent.getId();
     }
 
     @Transactional

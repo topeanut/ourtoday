@@ -174,6 +174,40 @@ class CommentFlowTest {
         org.assertj.core.api.Assertions.assertThat(commentRepository.count()).isEqualTo(1);
     }
 
+    @Test
+    void 답글을_달면_parentId_가_붙는다() throws Exception {
+        String a = commentId(write(partner, "좋았어"));
+        reply(me, a, "고마워").andExpect(status().isCreated());
+
+        mvc.perform(get(url()).header("Authorization", me))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].parentId").isEmpty())
+            .andExpect(jsonPath("$[1].parentId").value(a))
+            .andExpect(jsonPath("$[1].deleted").value(false));
+    }
+
+    @Test
+    void 답글에_답글을_달면_같은_최상위로_붙는다() throws Exception {
+        String a = commentId(write(partner, "좋았어"));
+        String r = commentId(reply(me, a, "고마워"));
+        String rr = commentId(reply(partner, r, "또 가자"));
+
+        org.assertj.core.api.Assertions.assertThat(
+            commentRepository.findById(UUID.fromString(rr)).orElseThrow().getParentId())
+            .isEqualTo(UUID.fromString(a));
+    }
+
+    @Test
+    void 다른_기록의_댓글을_부모로_하면_404() throws Exception {
+        String other = commentId(mvc.perform(post("/api/v1/posts/" + otherPostId + "/comments")
+            .header("Authorization", partner)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of("content", "다른 글")))));
+
+        reply(me, other, "답글").andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
     private String url() {
         return "/api/v1/posts/" + postId + "/comments";
     }
@@ -182,6 +216,12 @@ class CommentFlowTest {
         return mvc.perform(post(url()).header("Authorization", token)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(Map.of("content", content))));
+    }
+
+    private ResultActions reply(String token, String parentId, String content) throws Exception {
+        return mvc.perform(post(url()).header("Authorization", token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of("content", content, "parentId", parentId))));
     }
 
     private ResultActions edit(String token, String path, String content) throws Exception {
