@@ -125,11 +125,26 @@ public class PushNotifier {
                 return;
             }
             String name = nicknameOf(event.commenterId());
-            String body = partnersPost
-                ? name + Josa.iGa(name) + " 내 기록에 댓글을 남겼어요"
-                : name + Josa.iGa(name) + " 댓글에 답했어요";
+            // 우선순위: 내 댓글 묶음에 달린 답글 > 내 기록의 댓글 > 기존 "댓글에 답했어요"
+            boolean inThread = isInMyThread(event.parentId(), partner.get());
+            String body = inThread
+                ? name + Josa.iGa(name) + " 내 댓글에 답글을 남겼어요"
+                : partnersPost
+                    ? name + Josa.iGa(name) + " 내 기록에 댓글을 남겼어요"
+                    : name + Josa.iGa(name) + " 댓글에 답했어요";
             dispatcher.sendToUsers(List.of(partner.get()), new PushMessage(body, "/posts/" + post.getId(), "comment"));
         });
+    }
+
+    /** 답글이 달린 최상위 댓글(묶음)이 내 것이거나, 그 묶음에 내 답글이 있으면 true (삭제된 부모도 작성자로 판단) */
+    private boolean isInMyThread(UUID parentId, UUID userId) {
+        if (parentId == null) {
+            return false;
+        }
+        boolean myParent = commentRepository.findById(parentId)
+            .map(parent -> parent.getAuthorId().equals(userId))
+            .orElse(false);
+        return myParent || commentRepository.existsByParentIdAndAuthorId(parentId, userId);
     }
 
     @Async(PushConfig.EXECUTOR)

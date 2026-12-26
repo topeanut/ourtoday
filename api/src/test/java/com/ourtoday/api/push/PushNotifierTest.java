@@ -274,6 +274,71 @@ class PushNotifierTest {
     }
 
     @Test
+    void 내_댓글에_상대가_답글을_달면_답글_문구() {
+        PostResponse p = post(b, today());
+        UUID c = commentService.create(a, p.id(), "원댓글").id();
+        fake.reset();
+
+        commentService.create(b, p.id(), "답글", c);
+
+        assertThat(sentTo(tokenA)).extracting(s -> s.message().body())
+            .containsExactly("지호가 내 댓글에 답글을 남겼어요");
+    }
+
+    @Test
+    void 내_기록이고_내_댓글_묶음이면_답글_문구가_우선() {
+        PostResponse p = post(a, today());
+        UUID c = commentService.create(a, p.id(), "원댓글").id();
+        fake.reset();
+
+        commentService.create(b, p.id(), "답글", c);
+
+        assertThat(sentTo(tokenA)).extracting(s -> s.message().body())
+            .containsExactly("지호가 내 댓글에 답글을 남겼어요");
+    }
+
+    @Test
+    void 내_답글이_있는_묶음에_답하면_답글_문구() {
+        PostResponse p = post(a, today());
+        UUID c = commentService.create(b, p.id(), "원댓글").id();
+        commentService.create(a, p.id(), "내 답글", c);
+        clock.advance(Duration.ofMinutes(4));
+        fake.reset();
+
+        commentService.create(b, p.id(), "또 답글", c);
+
+        assertThat(sentTo(tokenA)).extracting(s -> s.message().body())
+            .containsExactly("지호가 내 댓글에 답글을 남겼어요");
+    }
+
+    @Test
+    void 내_기록의_상대_묶음에_상대가_답하면_기록_문구() {
+        PostResponse p = post(a, today());
+        UUID c = commentService.create(b, p.id(), "원댓글").id();
+        clock.advance(Duration.ofMinutes(4));
+        fake.reset();
+
+        commentService.create(b, p.id(), "혼자 답글", c);
+
+        assertThat(sentTo(tokenA)).extracting(s -> s.message().body())
+            .containsExactly("지호가 내 기록에 댓글을 남겼어요");
+    }
+
+    @Test
+    void 다른_묶음에만_내_댓글이_있으면_기존_답했어요_문구() {
+        PostResponse p = post(b, today());
+        commentService.create(a, p.id(), "다른 묶음");
+        UUID c = commentService.create(b, p.id(), "원댓글").id();
+        clock.advance(Duration.ofMinutes(4));
+        fake.reset();
+
+        commentService.create(b, p.id(), "혼자 답글", c);
+
+        assertThat(sentTo(tokenA)).extracting(s -> s.message().body())
+            .containsExactly("지호가 댓글에 답했어요");
+    }
+
+    @Test
     void 댓글은_같은_기록에서_3분_안에는_한_번만_간다() {
         PostResponse p = post(a, today());
         fake.reset();
