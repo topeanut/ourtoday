@@ -208,6 +208,70 @@ class CommentFlowTest {
             .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
+    @Test
+    void 답글_있는_댓글을_지우면_자리가_남는다() throws Exception {
+        String a = commentId(write(me, "원댓글"));
+        reply(partner, a, "답글").andExpect(status().isCreated());
+
+        mvc.perform(delete(url() + "/" + a).header("Authorization", me))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(get(url()).header("Authorization", me))
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].deleted").value(true))
+            .andExpect(jsonPath("$[0].content").value(""))
+            .andExpect(jsonPath("$[1].content").value("답글"));
+    }
+
+    @Test
+    void 답글_없는_댓글은_완전히_지워진다() throws Exception {
+        String a = commentId(write(me, "원댓글"));
+
+        mvc.perform(delete(url() + "/" + a).header("Authorization", me))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(get(url()).header("Authorization", me))
+            .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void 삭제_자리의_마지막_답글을_지우면_자리도_사라진다() throws Exception {
+        String a = commentId(write(me, "원댓글"));
+        String r = commentId(reply(partner, a, "답글"));
+        mvc.perform(delete(url() + "/" + a).header("Authorization", me))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(delete(url() + "/" + r).header("Authorization", partner))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(get(url()).header("Authorization", me))
+            .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void 삭제_자리는_수정할_수_없다() throws Exception {
+        String a = commentId(write(me, "원댓글"));
+        reply(partner, a, "답글").andExpect(status().isCreated());
+        mvc.perform(delete(url() + "/" + a).header("Authorization", me))
+            .andExpect(status().isNoContent());
+
+        edit(me, url() + "/" + a, "고침").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 삭제_자리는_다시_지워도_204() throws Exception {
+        String a = commentId(write(me, "원댓글"));
+        reply(partner, a, "답글").andExpect(status().isCreated());
+        mvc.perform(delete(url() + "/" + a).header("Authorization", me))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(delete(url() + "/" + a).header("Authorization", me))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(get(url()).header("Authorization", me))
+            .andExpect(jsonPath("$.length()").value(2));
+    }
+
     private String url() {
         return "/api/v1/posts/" + postId + "/comments";
     }

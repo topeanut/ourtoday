@@ -63,6 +63,9 @@ public class CommentService {
     @Transactional
     public CommentResponse update(UUID userId, UUID postId, UUID commentId, String content) {
         Comment comment = findOwned(userId, postId, commentId);
+        if (comment.isDeleted()) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "댓글을 찾을 수 없습니다.");
+        }
         comment.update(content);
         commentRepository.flush();
         return toResponse(comment, loadUsers(List.of(comment)));
@@ -70,7 +73,26 @@ public class CommentService {
 
     @Transactional
     public void delete(UUID userId, UUID postId, UUID commentId) {
-        commentRepository.delete(findOwned(userId, postId, commentId));
+        Comment comment = findOwned(userId, postId, commentId);
+        if (comment.isReply()) {
+            deleteReply(comment);
+        } else if (commentRepository.existsByParentId(comment.getId())) {
+            // 답글이 달린 최상위 댓글은 자리만 남긴다 (이미 삭제 자리여도 그대로 둔다)
+            comment.markDeleted();
+        } else {
+            commentRepository.delete(comment);
+        }
+    }
+
+    // 답글을 지운 뒤 삭제 자리만 남은 부모에 더는 답글이 없으면 부모도 함께 지운다
+    private void deleteReply(Comment reply) {
+        UUID parentId = reply.getParentId();
+        commentRepository.delete(reply);
+        commentRepository.flush();
+        commentRepository.findById(parentId)
+            .filter(Comment::isDeleted)
+            .filter(parent -> !commentRepository.existsByParentId(parentId))
+            .ifPresent(commentRepository::delete);
     }
 
     private Comment findOwned(UUID userId, UUID postId, UUID commentId) {
